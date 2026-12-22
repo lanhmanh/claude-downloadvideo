@@ -47,9 +47,9 @@ if [ "$mode" = info ]; then
       --print "Thời lượng: %(duration_string)s" \
       --print "Live:       %(live_status)s" \
       --print "Tên file:   %(filename)s" \
-      "$u"
-    yt-dlp "${args[@]}" ${extra[@]+"${extra[@]}"} -F "$u"
+      -- "$u"
+    yt-dlp "${args[@]}" ${extra[@]+"${extra[@]}"} -F -- "$u"
   done
 else
-  yt-dlp "${args[@]}" ${extra[@]+"${extra[@]}"} "${urls[@]}"
+  yt-dlp "${args[@]}" ${extra[@]+"${extra[@]}"} -- "${urls[@]}"
 fi
