@@ -4,6 +4,7 @@
 #![cfg_attr(test, allow(non_snake_case))]
 
 mod app;
+mod core_mgr;
 mod fonts;
 mod paths;
 mod process;

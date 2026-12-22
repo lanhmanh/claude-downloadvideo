@@ -23,7 +23,7 @@ Người gọi đưa vào `BASE` (mặc định `origin/main`; repo chưa có re
 | S7 | Code: tiến trình con | Dùng `sh -c`, `cmd /C`, `bash -c`, nối chuỗi lệnh; mọi `Command::new` phải nhận tham số dạng mảng |
 | S8 | Code: tải core | Tải không qua HTTPS, không kiểm SHA256 trước khi thay, ghi đè trực tiếp không qua file tạm |
 | S9 | Code: nhập liệu | URL không kiểm scheme http/https; mẫu tên file cho phép `..` hoặc đường dẫn tuyệt đối; ô tham số thêm cho phép `--exec`, `-o`, `-P`, `--ffmpeg-location` |
-| S10 | Log | In hoặc ghi log giá trị `DV_GITHUB_TOKEN`, header Authorization, cookie |
+| S10 | Log | In hoặc ghi log token, header Authorization, cookie, URL có tham số đăng nhập |
 | S11 | Dependency | `Cargo.lock` không được commit; nếu có `cargo audit` thì chạy, lỗ hổng High/Critical là FAIL; không có công cụ thì WARN "chưa chạy" |
 
 ## Cách làm

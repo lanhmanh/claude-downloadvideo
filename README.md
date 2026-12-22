@@ -2,11 +2,11 @@
 
 App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải video và mp3 từ link YouTube, Facebook, Dailymotion, TikTok và hơn 1.000 trang khác. Bên dưới app dùng [yt-dlp](https://github.com/yt-dlp/yt-dlp) và ffmpeg. App tự tải hai công cụ này, kiểm tra checksum, báo khi có bản mới và cập nhật bằng một nút bấm.
 
-> Trạng thái: **v0.1.0, đang phát triển.** Đã có cửa sổ app với 5 tab. Các tính năng trong bảng dưới được thêm dần theo từng bản.
+> Trạng thái: **v0.2.0, đang phát triển.** Đã có cửa sổ 5 tab và phần quản lý core. Các tính năng còn lại được thêm dần theo từng bản.
 
 | Tính năng | Mô tả | Trạng thái |
 |---|---|---|
-| Core | Tự tải, kiểm tra và cập nhật yt-dlp, ffmpeg | Đang làm |
+| Core | Tự tải, kiểm tra và cập nhật yt-dlp, ffmpeg | Có (v0.2.0) |
 | Tùy chọn đầu ra | Thư mục, Video / MP3 / Cả hai, chất lượng, mẫu tên file | Chưa có |
 | Phân tích link | Xem thông tin, định dạng; dò link video thật trong trang | Chưa có |
 | Hàng đợi | Dán nhiều link, mỗi link một tùy chọn, tải lần lượt | Chưa có |
@@ -35,7 +35,8 @@ App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải 
 ### Lần đầu mở app
 - **macOS:** bản build chưa ký số. Nếu máy báo "không xác minh được nhà phát triển", chuột phải vào app → Open, hoặc vào System Settings → Privacy & Security → Open Anyway.
 - **Windows:** nếu SmartScreen cảnh báo, bấm More info → Run anyway.
-- Mở tab **Core** → bấm **Tải core** để app tải yt-dlp và ffmpeg. Máy đã có ffmpeg trong PATH (ví dụ cài qua `brew install ffmpeg`) thì app dùng luôn bản đó.
+- Lần đầu mở app, banner đỏ báo **Thiếu core** → bấm **Tải core**. App tải yt-dlp (khoảng 35 MB) và ffmpeg kèm ffprobe (khoảng 130 MB trên macOS), kiểm SHA256 từng file rồi mới cài.
+- Máy đã có ffmpeg và ffprobe (Homebrew, MacPorts hoặc trong PATH) thì app dùng luôn bản đó. Cột Nguồn ghi "Hệ thống", và bản này do brew/port cập nhật, app không cập nhật.
 
 <a id="usage"></a>
 ## Sử dụng
@@ -47,10 +48,21 @@ flowchart LR
 
 | # | Bước | Thao tác | Kết quả |
 |---|---|---|---|
-| 1 | Tải core | Tab **Core** → Tải core (lần sau: bấm **Cập nhật** khi có banner vàng) | Hiện phiên bản yt-dlp và ffmpeg |
+| 1 | Tải core | Banner đỏ hoặc tab **Core** → **Tải core**. Lần sau: banner vàng **Có bản mới** → **Cập nhật** | Tab Core hiện phiên bản, nguồn, bản mới nhất, đường dẫn |
 | 2 | Tùy chọn | Tab **Cài đặt**: thư mục, kiểu đầu ra, chất lượng, mẫu tên | Dòng "Xem trước tên file" cập nhật ngay |
 | 3 | Phân tích | Tab **Tải** → dán link → **Phân tích** | Thấy nguồn, tiêu đề, thời lượng, các định dạng |
 | 4 | Tải | **Thêm vào hàng đợi** → tab **Hàng đợi** → **Bắt đầu** | Từng mục chạy lần lượt, có %, tốc độ, thời gian còn lại |
+
+### Tab Core
+| Thành phần | Ý nghĩa |
+|---|---|
+| Bảng công cụ | Phiên bản đang dùng, nguồn (App / Hệ thống / Chưa có), bản mới nhất, đường dẫn |
+| **Tải core** / **Cập nhật** | Tải bản còn thiếu hoặc cũ hơn bản mới nhất. Sai SHA256 thì hủy và giữ bản cũ |
+| **Kiểm tra ngay** | Kiểm bản mới ngay, không chờ hết 24 giờ |
+| Tự kiểm bản mới mỗi 24 giờ | Bật sẵn. Tắt đi thì app không gọi mạng lúc mở |
+| **Mở thư mục core** | Mở thư mục chứa yt-dlp, ffmpeg do app cài |
+
+Nguồn tải: yt-dlp từ GitHub Releases chính thức (`SHA2-256SUMS`). ffmpeg cho Windows từ `yt-dlp/FFmpeg-Builds` (`checksums.sha256`), cho macOS từ `ffmpeg.martin-riedl.de` (file `.sha256` đi kèm).
 
 ### Tùy chọn đầu ra
 | Tùy chọn | Giá trị | Mặc định |
@@ -98,12 +110,11 @@ Dòng sai cú pháp được báo kèm số dòng, các dòng đúng vẫn đư�
 
 <a id="config"></a>
 ## Cấu hình (tùy chọn)
-App không cần secret nào để chạy. Biến môi trường dưới đây đặt trên máy, không commit lên repo (mẫu ở `.env.example`).
+App không cần token hay secret nào. Biến môi trường dưới đây đặt trên máy, không commit lên repo (mẫu ở `.env.example`).
 
 | Biến | Ý nghĩa | Ví dụ |
 |---|---|---|
 | `DV_DATA_DIR` | Đổi thư mục lưu core, cài đặt và hàng đợi | `/tmp/dv-test` |
-| `DV_GITHUB_TOKEN` | Token GitHub chỉ đọc. Chỉ cần khi bị báo vượt giới hạn 60 lượt/giờ lúc kiểm tra bản mới | để trống |
 
 Thư mục dữ liệu mặc định: macOS `~/Library/Application Support/DownloadVideo/`, Windows `%APPDATA%\DownloadVideo\data\`.
 
@@ -115,7 +126,8 @@ Thư mục dữ liệu mặc định: macOS `~/Library/Application Support/Downl
 | `Unsupported URL` | Cập nhật core → Dò link trong trang → dò tay bằng DevTools |
 | Video riêng tư, cần đăng nhập | Tham số thêm: `--cookies-from-browser chrome` (hoặc `firefox`, `edge`, `safari`) |
 | Video AV1 không phát được trên máy cũ | Tham số thêm: `-S vcodec:h264` |
-| Báo vượt giới hạn GitHub | Đặt `DV_GITHUB_TOKEN` hoặc thử lại sau 1 giờ |
+| Tải core báo sai checksum | App đã hủy file tải và giữ nguyên bản cũ. Bấm Tải core lại; vẫn lỗi thì có thể nguồn đang cập nhật, thử lại sau |
+| Không tải được core (mạng, proxy) | Kiểm tra mạng, hoặc cài ffmpeg bằng `brew install ffmpeg` rồi bấm Kiểm tra ngay |
 
 ## Gỡ cài đặt
 Xóa file app, rồi xóa thư mục dữ liệu ở mục [Cấu hình](#config). Video đã tải không bị xóa.

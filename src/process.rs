@@ -1,8 +1,6 @@
 //! Chạy tiến trình con an toàn: không qua shell, ẩn cửa sổ console trên Windows,
 //! dừng được cả cây tiến trình (yt-dlp gọi ffmpeg).
 
-#![allow(dead_code)] // dùng từ F-01, F-03, F-04
-
 use std::ffi::OsStr;
 use std::path::Path;
 use std::process::{Child, Command};
@@ -25,6 +23,7 @@ where
 }
 
 /// Dừng tiến trình và các tiến trình con của nó.
+#[allow(dead_code)] // dùng từ F-04
 pub fn kill_tree(child: &mut Child) {
     #[cfg(windows)]
     {
@@ -41,6 +40,16 @@ pub fn kill_tree(child: &mut Child) {
     }
     let _ = child.kill();
     let _ = child.wait();
+}
+
+/// Mở thư mục hoặc file bằng ứng dụng mặc định của hệ điều hành.
+pub fn open_path(path: &Path) {
+    #[cfg(target_os = "macos")]
+    let _ = command(Path::new("open"), [path]).spawn();
+    #[cfg(windows)]
+    let _ = command(Path::new("explorer"), [path]).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let _ = command(Path::new("xdg-open"), [path]).spawn();
 }
 
 #[cfg(test)]

@@ -32,30 +32,35 @@ impl Tab {
     }
 }
 
-#[derive(Default)]
 pub struct DvApp {
     pub tab: Tab,
+    core: ui::core::CoreUi,
 }
 
 impl DvApp {
     pub fn new() -> Self {
-        Self::default()
+        Self {
+            tab: Tab::default(),
+            core: ui::core::CoreUi::new(crate::paths::data_dir()),
+        }
     }
 }
 
 impl eframe::App for DvApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        self.core.poll(ui.ctx());
         egui::Panel::top("tabs").show(ui, |ui| {
             ui.horizontal(|ui| {
                 for tab in Tab::ALL {
                     ui.selectable_value(&mut self.tab, tab, tab.label());
                 }
             });
+            self.core.banner(ui);
         });
         egui::CentralPanel::default().show(ui, |ui| match self.tab {
             Tab::Download => ui::placeholder(ui, "Phân tích link và tải (F-03)"),
             Tab::Queue => ui::placeholder(ui, "Hàng đợi tải (F-04)"),
-            Tab::Core => ui::placeholder(ui, "Quản lý yt-dlp và ffmpeg (F-01)"),
+            Tab::Core => self.core.show(ui),
             Tab::Settings => ui::placeholder(ui, "Tùy chọn đầu ra (F-02)"),
             Tab::Help => ui::placeholder(ui, "Hướng dẫn sử dụng (F-05)"),
         });
