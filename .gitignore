@@ -10,3 +10,10 @@ downloads/
 *.part
 *.ytdl
 .claude/settings.local.json
+*.keystore
+*.jks
+*.p8
+*.p12
+*.pem
+*.key
+cookies*.txt
