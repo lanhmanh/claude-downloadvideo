@@ -5,14 +5,19 @@ use std::fs::{self, File};
 use std::io::{self, Read, Write};
 use std::path::{Path, PathBuf};
 
+/// Trần dung lượng một file core tải về (chống đầy ổ khi nguồn trả dữ liệu bất thường).
+pub const MAX_DOWNLOAD_BYTES: u64 = 500 * 1024 * 1024;
+
 pub fn to_hex(bytes: &[u8]) -> String {
     bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// Chép `reader` vào `dest`, vừa chép vừa băm. Gọi `progress(đã tải)` sau mỗi khối.
+/// Vượt `max_bytes` thì dừng và trả lỗi.
 pub fn copy_hashing(
     reader: &mut impl Read,
     dest: &Path,
+    max_bytes: u64,
     mut progress: impl FnMut(u64),
 ) -> io::Result<String> {
     let mut file = File::create(dest)?;
@@ -24,9 +29,15 @@ pub fn copy_hashing(
         if n == 0 {
             break;
         }
+        done += n as u64;
+        if done > max_bytes {
+            return Err(io::Error::other(format!(
+                "File vượt quá {} MB, đã dừng tải",
+                max_bytes / 1_048_576
+            )));
+        }
         hasher.update(&buf[..n]);
         file.write_all(&buf[..n])?;
-        done += n as u64;
         progress(done);
     }
     file.sync_all()?;
@@ -56,25 +67,53 @@ pub fn place_executable(tmp: &Path, dest: &Path) -> io::Result<()> {
     }
     #[cfg(windows)]
     if dest.exists() {
-        // Windows không cho rename đè lên file đang tồn tại ở một số trường hợp.
+        // Windows không cho rename đè lên file đang tồn tại ở một số trường hợp:
+        // đổi bản cũ sang .old, thay, lỗi thì trả bản cũ về.
         let old = dest.with_extension("old");
         let _ = fs::remove_file(&old);
         fs::rename(dest, &old)?;
+        if let Err(e) = fs::rename(tmp, dest) {
+            let _ = fs::rename(&old, dest);
+            return Err(e);
+        }
+        return Ok(());
     }
     fs::rename(tmp, dest)
 }
 
 /// Lấy các binary có tên trong `names` ra khỏi file zip, đặt vào `bin_dir`.
-/// Chỉ dùng tên file (bỏ thư mục trong zip) nên không thể ghi ra ngoài `bin_dir`.
+/// Tên đích lấy từ `names` (hằng của app), không lấy từ zip, nên không thể ghi ra ngoài `bin_dir`.
+/// Giải nén hết ra file tạm rồi mới thay để các binary không lệch phiên bản; lỗi thì dọn file tạm.
 pub fn extract_binaries(
     zip_path: &Path,
     names: &[&str],
     bin_dir: &Path,
 ) -> Result<Vec<PathBuf>, String> {
+    let temps: Vec<PathBuf> = names
+        .iter()
+        .map(|n| bin_dir.join(format!(".{n}.tmp")))
+        .collect();
+    let result = extract_to_temps(zip_path, names, &temps).and_then(|_| {
+        let mut placed = Vec::new();
+        for (name, tmp) in names.iter().zip(&temps) {
+            let dest = bin_dir.join(name);
+            place_executable(tmp, &dest).map_err(|e| e.to_string())?;
+            placed.push(dest);
+        }
+        Ok(placed)
+    });
+    if result.is_err() {
+        for t in &temps {
+            let _ = fs::remove_file(t);
+        }
+    }
+    result
+}
+
+fn extract_to_temps(zip_path: &Path, names: &[&str], temps: &[PathBuf]) -> Result<(), String> {
     let file = File::open(zip_path).map_err(|e| e.to_string())?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("File zip lỗi: {e}"))?;
-    let mut placed = Vec::new();
-    for name in names {
+    for (name, tmp) in names.iter().zip(temps) {
         let index = (0..archive.len()).find(|&i| {
             archive
                 .by_index(i)
@@ -89,15 +128,11 @@ pub fn extract_binaries(
             return Err(format!("Không thấy {name} trong file zip"));
         };
         let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
-        let tmp = bin_dir.join(format!(".{name}.tmp"));
-        let dest = bin_dir.join(name);
-        let mut out = File::create(&tmp).map_err(|e| e.to_string())?;
-        io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
-        drop(out);
-        place_executable(&tmp, &dest).map_err(|e| e.to_string())?;
-        placed.push(dest);
+        let mut out = File::create(tmp).map_err(|e| e.to_string())?;
+        let mut limited = (&mut entry).take(MAX_DOWNLOAD_BYTES);
+        io::copy(&mut limited, &mut out).map_err(|e| e.to_string())?;
     }
-    Ok(placed)
+    Ok(())
 }
 
 #[cfg(test)]
@@ -112,11 +147,22 @@ mod tests {
         d
     }
 
+    fn write_zip(path: &Path, files: &[(&str, &[u8])]) {
+        let mut w = zip::ZipWriter::new(File::create(path).unwrap());
+        let opt = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        for (name, data) in files {
+            w.start_file(*name, opt).unwrap();
+            w.write_all(data).unwrap();
+        }
+        w.finish().unwrap();
+    }
+
     #[test]
     fn test_US01_copy_hashing_matches_known_sha256() {
         let d = temp_dir("hash");
         let mut seen = 0;
-        let sha = copy_hashing(&mut Cursor::new(b"abc".to_vec()), &d.join("f"), |n| {
+        let sha = copy_hashing(&mut Cursor::new(b"abc".to_vec()), &d.join("f"), 10, |n| {
             seen = n
         })
         .unwrap();
@@ -128,12 +174,20 @@ mod tests {
     }
 
     #[test]
+    fn test_US01_download_over_size_limit_is_rejected() {
+        let d = temp_dir("cap");
+        let err =
+            copy_hashing(&mut Cursor::new(vec![0u8; 100]), &d.join("f"), 50, |_| {}).unwrap_err();
+        assert!(err.to_string().contains("vượt quá"));
+    }
+
+    #[test]
     fn test_US01_bad_checksum_discards_temp_and_keeps_old() {
         let d = temp_dir("bad");
         let dest = d.join("yt-dlp");
         fs::write(&dest, "old").unwrap();
         let tmp = d.join(".yt-dlp.tmp");
-        let sha = copy_hashing(&mut Cursor::new(b"new".to_vec()), &tmp, |_| {}).unwrap();
+        let sha = copy_hashing(&mut Cursor::new(b"new".to_vec()), &tmp, 10, |_| {}).unwrap();
         let err = verify_or_discard(&tmp, &sha, &"0".repeat(64)).unwrap_err();
         assert!(err.contains("Sai checksum"));
         assert!(!tmp.exists());
@@ -146,7 +200,7 @@ mod tests {
         let dest = d.join("yt-dlp");
         fs::write(&dest, "old").unwrap();
         let tmp = d.join(".yt-dlp.tmp");
-        let sha = copy_hashing(&mut Cursor::new(b"new".to_vec()), &tmp, |_| {}).unwrap();
+        let sha = copy_hashing(&mut Cursor::new(b"new".to_vec()), &tmp, 10, |_| {}).unwrap();
         verify_or_discard(&tmp, &sha, &sha.to_uppercase()).unwrap();
         place_executable(&tmp, &dest).unwrap();
         assert_eq!(fs::read_to_string(&dest).unwrap(), "new");
@@ -164,26 +218,33 @@ mod tests {
     fn test_US01_extract_binaries_from_nested_zip() {
         let d = temp_dir("zip");
         let zip_path = d.join("ff.zip");
-        {
-            let mut w = zip::ZipWriter::new(File::create(&zip_path).unwrap());
-            let opt = zip::write::SimpleFileOptions::default()
-                .compression_method(zip::CompressionMethod::Stored);
-            w.start_file("ffmpeg-master-latest-win64-gpl/bin/ffmpeg.exe", opt)
-                .unwrap();
-            w.write_all(b"FF").unwrap();
-            w.start_file("ffmpeg-master-latest-win64-gpl/bin/ffprobe.exe", opt)
-                .unwrap();
-            w.write_all(b"FP").unwrap();
-            w.start_file("../../evil/ffmpeg.exe.txt", opt).unwrap();
-            w.write_all(b"X").unwrap();
-            w.finish().unwrap();
-        }
+        write_zip(
+            &zip_path,
+            &[
+                ("ffmpeg-master-latest-win64-gpl/bin/ffmpeg.exe", b"FF"),
+                ("ffmpeg-master-latest-win64-gpl/bin/ffprobe.exe", b"FP"),
+                ("../../evil/ffmpeg.exe.txt", b"X"),
+            ],
+        );
         let bin = d.join("bin");
         fs::create_dir_all(&bin).unwrap();
         let placed = extract_binaries(&zip_path, &["ffmpeg.exe", "ffprobe.exe"], &bin).unwrap();
         assert_eq!(placed.len(), 2);
         assert_eq!(fs::read(bin.join("ffmpeg.exe")).unwrap(), b"FF");
         assert_eq!(fs::read(bin.join("ffprobe.exe")).unwrap(), b"FP");
-        assert!(extract_binaries(&zip_path, &["missing"], &bin).is_err());
+        assert!(!d.join("evil").exists());
+    }
+
+    #[test]
+    fn test_US01_partial_zip_keeps_old_binaries_and_cleans_temps() {
+        let d = temp_dir("partial");
+        let zip_path = d.join("ff.zip");
+        write_zip(&zip_path, &[("bin/ffmpeg", b"NEW")]);
+        let bin = d.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(bin.join("ffmpeg"), "OLD").unwrap();
+        assert!(extract_binaries(&zip_path, &["ffmpeg", "ffprobe"], &bin).is_err());
+        assert_eq!(fs::read_to_string(bin.join("ffmpeg")).unwrap(), "OLD");
+        assert!(!bin.join(".ffmpeg.tmp").exists() && !bin.join(".ffprobe.tmp").exists());
     }
 }

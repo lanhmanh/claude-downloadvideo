@@ -359,7 +359,7 @@ fn download(
         .map_err(|e| format!("Không tải được {label}: {e}"))?;
     let total = resp.content_length();
     let mut last_sent = 0u64;
-    let actual = install::copy_hashing(&mut resp, tmp, |n| {
+    let actual = install::copy_hashing(&mut resp, tmp, install::MAX_DOWNLOAD_BYTES, |n| {
         if n - last_sent >= 512 * 1024 || Some(n) == total {
             last_sent = n;
             send(Event::Progress {

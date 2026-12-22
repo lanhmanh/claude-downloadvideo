@@ -37,10 +37,18 @@ pub fn ytdlp_url(tag: &str, file: &str) -> String {
     format!("https://github.com/yt-dlp/yt-dlp/releases/download/{tag}/{file}")
 }
 
+/// Chuỗi phiên bản an toàn để ghép vào URL: chỉ chữ số và dấu chấm, có chữ số, không có `..`.
+pub fn is_safe_version(v: &str) -> bool {
+    v.chars().all(|c| c.is_ascii_digit() || c == '.')
+        && v.chars().any(|c| c.is_ascii_digit())
+        && !v.contains("..")
+        && !v.starts_with('.')
+}
+
 /// `Location` của `/releases/latest` có dạng `.../releases/tag/2026.12.12`.
 pub fn tag_from_location(location: &str) -> Option<String> {
     let tag = location.trim_end_matches('/').rsplit_once("/tag/")?.1;
-    (!tag.is_empty() && !tag.contains('/')).then(|| tag.to_string())
+    is_safe_version(tag).then(|| tag.to_string())
 }
 
 /// Đọc file checksum dạng `<hex>  <tên>` (hoặc `<hex> *<tên>`), trả hex thường.
@@ -89,8 +97,7 @@ pub fn parse_mac_ffmpeg_page(html: &str, arch: &str) -> Option<FfmpegPackage> {
         let Some((id, version)) = dir.split_once('_') else {
             continue;
         };
-        let release =
-            !version.is_empty() && version.chars().all(|c| c.is_ascii_digit() || c == '.');
+        let release = is_safe_version(version);
         if let (Ok(n), true) = (id.parse::<u64>(), release)
             && best.as_ref().is_none_or(|b| n > b.0)
         {
@@ -215,6 +222,20 @@ mod tests {
     #[test]
     fn test_US01_parse_checksums_rejects_bad_hash() {
         assert_eq!(parse_checksums("abc  yt-dlp.exe", "yt-dlp.exe"), None);
+    }
+
+    #[test]
+    fn test_US01_rejects_unsafe_versions_from_network() {
+        for bad in ["", "..", "123..", "../x", "1.2/3", "abc", ".1"] {
+            assert!(!is_safe_version(bad), "{bad}");
+        }
+        assert!(is_safe_version("2026.12.12") && is_safe_version("9.1"));
+        assert_eq!(
+            tag_from_location("https://github.com/x/releases/tag/.."),
+            None
+        );
+        let html = r#"<a href="/download/macos/arm64/1999999999_../ffmpeg.zip">x</a>"#;
+        assert_eq!(parse_mac_ffmpeg_page(html, "arm64"), None);
     }
 
     #[test]
