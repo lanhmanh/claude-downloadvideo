@@ -1,45 +1,127 @@
 # DownloadVideo
 
-> Trạng thái: VERIFIED một phần (đã chạy build, test, mở app ngày 2026-12-23 trên macOS 26 arm64). Các tính năng F-01…F-05 đang phát triển.
+App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải video và mp3 từ link YouTube, Facebook, Dailymotion, TikTok và hơn 1.000 trang khác. Bên dưới app dùng [yt-dlp](https://github.com/yt-dlp/yt-dlp) và ffmpeg. App tự tải hai công cụ này, kiểm tra checksum, báo khi có bản mới và cập nhật bằng một nút bấm.
 
-App desktop viết bằng Rust (egui), chạy trên macOS và Windows. App tải video và audio từ link của YouTube, Facebook, Dailymotion, TikTok và hơn 1.000 trang khác. Phần tải dùng yt-dlp và ffmpeg do app tự quản lý: tự tải về, kiểm tra checksum, cảnh báo khi có bản mới và cập nhật bằng một nút bấm (F-01).
-Có thể chọn kiểu đầu ra (video, mp3 hoặc cả hai), chất lượng và mẫu tên file (F-02). App phân tích link và tìm link video thật khi trang không được hỗ trợ trực tiếp (F-03), tải lần lượt theo hàng đợi với tùy chọn riêng cho từng link (F-04), và có phần Help ngay trong app (F-05).
+> Trạng thái: **v0.1.0, đang phát triển.** Đã có cửa sổ app với 5 tab. Các tính năng trong bảng dưới được thêm dần theo từng bản.
 
-<a id="quick-start"></a>
-## Bắt đầu nhanh
+| Tính năng | Mô tả | Trạng thái |
+|---|---|---|
+| Core | Tự tải, kiểm tra và cập nhật yt-dlp, ffmpeg | Đang làm |
+| Tùy chọn đầu ra | Thư mục, Video / MP3 / Cả hai, chất lượng, mẫu tên file | Chưa có |
+| Phân tích link | Xem thông tin, định dạng; dò link video thật trong trang | Chưa có |
+| Hàng đợi | Dán nhiều link, mỗi link một tùy chọn, tải lần lượt | Chưa có |
+| Help | Hướng dẫn ngay trong app | Chưa có |
 
+<a id="install"></a>
+## Cài đặt
+
+### Yêu cầu
+| Thành phần | Phiên bản |
+|---|---|
+| macOS | 10.15 trở lên (Apple Silicon hoặc Intel) |
+| Windows | 10/11 x64 |
+| Rust (chỉ khi tự build) | 1.85 trở lên: <https://www.rust-lang.org/tools/install> |
+| Windows, khi tự build | Visual Studio Build Tools, workload "Desktop development with C++" |
+
+### Build từ source
 | # | Bước | Lệnh | Kết quả mong đợi |
 |---|---|---|---|
-| 1 | Kiểm tra yêu cầu | `cargo --version` | `cargo 1.85` trở lên (edition 2024) |
+| 1 | Kiểm tra Rust | `cargo --version` | `cargo 1.85` trở lên |
 | 2 | Lấy source | `git clone https://github.com/lanhmanh/claude-downloadvideo.git && cd claude-downloadvideo` | Có file `Cargo.toml` |
-| 3 | Cấu hình (tùy chọn) | `cp .env.example .env` | Có file `.env` (app vẫn chạy khi không có file này) |
-| 4 | Build | `cargo build --release` | Có file `target/release/downloadvideo` (Windows: `downloadvideo.exe`) |
-| 5 | Chạy | `cargo run --release` | Cửa sổ app mở ra với 5 tab: Tải, Hàng đợi, Core, Cài đặt, Help |
-| 6 | Kiểm thử | `cargo test` | Tất cả test pass |
+| 3 | Build | `cargo build --release` | Có `target/release/downloadvideo` (Windows: `downloadvideo.exe`) |
+| 4 | Chạy | `cargo run --release` | Cửa sổ app mở với 5 tab: Tải, Hàng đợi, Core, Cài đặt, Help |
+| 5 | Kiểm thử (tùy chọn) | `cargo test` | Tất cả test pass |
 
-Checklist: [cài đặt lần đầu](docs/guide/GUIDE.md#checklist-first-install) · [nâng cấp](docs/guide/GUIDE.md#checklist-upgrade) · [phát hành lần đầu](docs/guide/RELEASE.md#checklist-first-release) · [phát hành lần sau](docs/guide/RELEASE.md#checklist-next-release). Chi tiết: [cấu hình](docs/guide/GUIDE.md#config) · [lỗi thường gặp](docs/guide/GUIDE.md#troubleshoot) · [build và phát hành](docs/guide/RELEASE.md).
+### Lần đầu mở app
+- **macOS:** bản build chưa ký số. Nếu máy báo "không xác minh được nhà phát triển", chuột phải vào app → Open, hoặc vào System Settings → Privacy & Security → Open Anyway.
+- **Windows:** nếu SmartScreen cảnh báo, bấm More info → Run anyway.
+- Mở tab **Core** → bấm **Tải core** để app tải yt-dlp và ffmpeg. Máy đã có ffmpeg trong PATH (ví dụ cài qua `brew install ffmpeg`) thì app dùng luôn bản đó.
 
-## Yêu cầu hệ thống
-| Thành phần | Phiên bản tối thiểu | Nguồn |
+<a id="usage"></a>
+## Sử dụng
+
+```mermaid
+flowchart LR
+  A[1. Tải core] --> B[2. Chọn tùy chọn đầu ra] --> C[3. Dán link, Phân tích] --> D[4. Thêm vào hàng đợi, Bắt đầu]
+```
+
+| # | Bước | Thao tác | Kết quả |
+|---|---|---|---|
+| 1 | Tải core | Tab **Core** → Tải core (lần sau: bấm **Cập nhật** khi có banner vàng) | Hiện phiên bản yt-dlp và ffmpeg |
+| 2 | Tùy chọn | Tab **Cài đặt**: thư mục, kiểu đầu ra, chất lượng, mẫu tên | Dòng "Xem trước tên file" cập nhật ngay |
+| 3 | Phân tích | Tab **Tải** → dán link → **Phân tích** | Thấy nguồn, tiêu đề, thời lượng, các định dạng |
+| 4 | Tải | **Thêm vào hàng đợi** → tab **Hàng đợi** → **Bắt đầu** | Từng mục chạy lần lượt, có %, tốc độ, thời gian còn lại |
+
+### Tùy chọn đầu ra
+| Tùy chọn | Giá trị | Mặc định |
 |---|---|---|
-| macOS | 10.15 (do yt-dlp_macos yêu cầu) | `[Ref: https://pypi.org/project/yt-dlp, 2026-12-22]` |
-| Windows | 10 x64 | `[AI assum]` theo bản yt-dlp.exe x64 và ffmpeg win64 |
-| Rust (chỉ để build) | 1.85+ (edition 2024) | `[Ref: https://www.rust-lang.org/tools/install, 2026-12-22]` |
-| Mạng | Cần khi tải core lần đầu và khi tải video | |
+| Thư mục | Thư mục bất kỳ | `~/Downloads` (không có thì dùng thư mục home) |
+| Kiểu | Video · MP3 · Cả hai (một file video và một file mp3) | Video |
+| Chất lượng video | Tốt nhất · 2160p · 1440p · 1080p · 720p · 480p · 360p | Tốt nhất |
+| Định dạng video | mp4 · mkv | mp4 |
+| Bitrate mp3 | 320 · 192 · 128 kbps | 192 |
+| Mẫu tên file | Token của yt-dlp, xem bảng dưới | `%(uploader).40B - %(title).120B [%(id)s].%(ext)s` |
+| Tham số yt-dlp thêm | Ví dụ `--cookies-from-browser chrome`, `--live-from-start`, `-S vcodec:h264` | trống |
 
-## Biến cấu hình (đều tùy chọn)
-App không cần secret nào để chạy. Đặt các biến dưới đây trong `.env` hoặc biến môi trường của máy, **không commit**.
+**Mẫu tên file:**
 
-| Biến | Ý nghĩa | Ví dụ (không chứa secret) |
+| Token | Ý nghĩa |
+|---|---|
+| `%(title)s` | Tiêu đề |
+| `%(uploader)s` | Kênh / người đăng |
+| `%(id)s` | ID video |
+| `%(upload_date)s` | Ngày đăng (YYYYMMDD) |
+| `%(extractor_key)s` | Tên trang (Youtube, Facebook…) |
+| `%(ext)s` | Đuôi file, bắt buộc có |
+| `.120B` sau tên token | Cắt còn tối đa 120 byte, ví dụ `%(title).120B` |
+
+Nên giữ phần cắt theo byte (`.NB`). Caption Facebook hay tiêu đề tiếng Việt rất dài. macOS và Windows chỉ cho tên file tối đa 255 byte, mà mỗi ký tự có dấu tốn 2–3 byte. Vượt giới hạn này sẽ bị lỗi `File name too long`. Mẫu tên không được chứa `..` và không được là đường dẫn tuyệt đối.
+
+### Hàng đợi: cú pháp dán nhiều link
+Mỗi dòng một link. Muốn tùy chọn riêng cho link nào thì thêm sau dấu `|`:
+
+```text
+https://www.youtube.com/watch?v=XXXXXXXXXXX
+https://www.facebook.com/reel/000000000000000 | video 720
+https://www.dailymotion.com/video/xxxxxxx | mp3 320
+https://vimeo.com/000000000 | both 1080
+# dòng bắt đầu bằng # được bỏ qua
+```
+
+Dòng sai cú pháp được báo kèm số dòng, các dòng đúng vẫn được thêm. Mỗi lần chỉ tải một mục. Đóng app rồi mở lại vẫn còn các mục chưa tải.
+
+### Trang hỗ trợ và cách dò link video
+- yt-dlp hỗ trợ hơn 1.000 trang. Danh sách đầy đủ có ở tab **Tải** → "Trang hỗ trợ".
+- Gặp `Unsupported URL`, trước tiên cập nhật core, rồi bấm **Dò link trong trang**. App tải HTML của trang và tìm link `.m3u8`, `.mpd`, `.mp4`, `og:video`, thẻ `<video>` / `<source>`. Bạn chọn một link và app tải kèm referer của trang gốc.
+- Dò tay bằng trình duyệt: mở DevTools (F12) → tab Network → lọc `m3u8` hoặc `mpd` → phát video → copy URL → dán vào app.
+- Video có DRM (Netflix, nhiều trang phim bản quyền) thì không tải được.
+
+<a id="config"></a>
+## Cấu hình (tùy chọn)
+App không cần secret nào để chạy. Biến môi trường dưới đây đặt trên máy, không commit lên repo (mẫu ở `.env.example`).
+
+| Biến | Ý nghĩa | Ví dụ |
 |---|---|---|
-| `DV_DATA_DIR` | Đổi thư mục lưu core, cấu hình và hàng đợi | `/tmp/dv-test` |
-| `DV_GITHUB_TOKEN` | Token GitHub chỉ đọc, giúp tránh giới hạn 60 lượt/giờ khi kiểm tra bản mới | để trống |
+| `DV_DATA_DIR` | Đổi thư mục lưu core, cài đặt và hàng đợi | `/tmp/dv-test` |
+| `DV_GITHUB_TOKEN` | Token GitHub chỉ đọc. Chỉ cần khi bị báo vượt giới hạn 60 lượt/giờ lúc kiểm tra bản mới | để trống |
 
-## Tài liệu
-- Chi tiết (sử dụng theo tính năng, lỗi thường gặp, nâng cấp, gỡ cài đặt): `docs/guide/GUIDE.md`
-- Build và phát hành macOS và Windows: `docs/guide/RELEASE.md`
-- Spec: `docs/spec/` · Quyết định kiến trúc: `docs/adr/` · Thay đổi: `CHANGELOG.md`
-- Script dòng lệnh tạm thời (yt-dlp và zsh/bash): `scripts/dl.sh`
+Thư mục dữ liệu mặc định: macOS `~/Library/Application Support/DownloadVideo/`, Windows `%APPDATA%\DownloadVideo\data\`.
 
-## Lưu ý sử dụng
-Chỉ tải nội dung bạn có quyền sử dụng. App không vượt DRM và không gửi dữ liệu sử dụng đi đâu.
+<a id="troubleshoot"></a>
+## Lỗi thường gặp
+| Triệu chứng | Cách xử lý |
+|---|---|
+| `File name too long` | Dùng mẫu tên có cắt byte, ví dụ `%(title).120B` |
+| `Unsupported URL` | Cập nhật core → Dò link trong trang → dò tay bằng DevTools |
+| Video riêng tư, cần đăng nhập | Tham số thêm: `--cookies-from-browser chrome` (hoặc `firefox`, `edge`, `safari`) |
+| Video AV1 không phát được trên máy cũ | Tham số thêm: `-S vcodec:h264` |
+| Báo vượt giới hạn GitHub | Đặt `DV_GITHUB_TOKEN` hoặc thử lại sau 1 giờ |
+
+## Gỡ cài đặt
+Xóa file app, rồi xóa thư mục dữ liệu ở mục [Cấu hình](#config). Video đã tải không bị xóa.
+
+## Script dòng lệnh
+`scripts/dl.sh` dùng trực tiếp yt-dlp cài sẵn trên máy (macOS/Linux): `./scripts/dl.sh -i URL` để phân tích, `./scripts/dl.sh URL` để tải. Xem đầu file để biết thêm tùy chọn.
+
+## Lưu ý
+Chỉ tải nội dung bạn có quyền sử dụng. App không vượt DRM và không gửi dữ liệu sử dụng đi đâu. License: [MIT](LICENSE).

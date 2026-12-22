@@ -47,3 +47,8 @@ skill-version: v1.14.0 · Cách làm: dùng skill `serious-bear-app-builder` khi
 
 ## Commit và PR
 Conventional Commits. Branch: `init/<slug>`, `feature/<slug>`, `fix/<slug>`, `hotfix/<slug>`. PR theo `templates/PR.md` của skill.
+
+## Quy ước riêng của dự án (ưu tiên hơn quy tắc trên khi mâu thuẫn)
+- `docs/` (spec, ADR, guide, context, history) **chỉ giữ trên máy**, nằm trong `.gitignore`, không commit, không đính vào PR. Vẫn viết và cập nhật đầy đủ theo quy tắc, chỉ không đưa lên repo. Tài liệu public duy nhất là `README.md` (cài đặt + sử dụng) ở root. `[Confirmed: chủ repo, 2026-12-23]`
+- Đổi hành vi app → cập nhật `README.md` trong cùng PR (thay cho GUIDE/HELP trên repo).
+- Repo public: email commit noreply, `user.name` là handle GitHub; chạy sub-agent `security-reviewer` + `security-check.sh` + `cargo audit` trước mỗi lần push.

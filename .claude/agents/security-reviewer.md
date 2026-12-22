@@ -15,7 +15,7 @@ Người gọi đưa vào `BASE` (mặc định `origin/main`; repo chưa có re
 | # | Kiểm | FAIL khi |
 |---|---|---|
 | S1 | Secret, token | Có mẫu `gh[pousr]_[A-Za-z0-9]{20,}`, `github_pat_`, `AKIA[0-9A-Z]{16}`, `sk-[A-Za-z0-9]{20,}`, `xox[bap]-`, `-----BEGIN .*PRIVATE KEY-----`, `Bearer [A-Za-z0-9._-]{20,}`, hoặc gán giá trị khác rỗng cho biến tên có `TOKEN|SECRET|PASSWORD|API_KEY` |
-| S2 | File cấm | Có `.env` (khác `.env.example`), `*.pem`, `*.key`, `*.p12`, `id_rsa*`, cookie export (`cookies.txt`), `.claude/settings.local.json`, `docs/history/` |
+| S2 | File cấm | Có `.env` (khác `.env.example`), `*.pem`, `*.key`, `*.p12`, `id_rsa*`, cookie export (`cookies.txt`), `.claude/settings.local.json`, bất kỳ file nào trong `docs/` (dự án giữ docs cục bộ) |
 | S3 | Email cá nhân | Email không phải `*@users.noreply.github.com`, `noreply@anthropic.com` hoặc ví dụ (`example.com`) trong file, **và** email tác giả/committer của commit sắp push không phải noreply |
 | S4 | Đường dẫn và định danh máy | `/Users/<tên>/`, `/home/<tên>/`, `C:\\Users\\<tên>`, tên ổ hoặc volume riêng (`/Volumes/<...>`), hostname, số điện thoại, địa chỉ IP nội bộ trong code, tài liệu, fixture, test. Trong tài liệu, ví dụ dạng `~/`, `%APPDATA%` là PASS |
 | S5 | Media và binary | File video hoặc audio (`*.mp4 *.mkv *.webm *.m4a *.mp3`), binary core (`yt-dlp*`, `ffmpeg*`), file > 1 MB trong diff |
