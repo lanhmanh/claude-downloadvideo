@@ -3,16 +3,13 @@
 use std::path::{Path, PathBuf};
 
 /// Biến môi trường ghi đè thư mục dữ liệu (test, bản portable).
-#[allow(dead_code)] // dùng từ F-01
 pub const ENV_DATA_DIR: &str = "DV_DATA_DIR";
 
 /// Thư mục dữ liệu: `DV_DATA_DIR` nếu có, không thì thư mục chuẩn của hệ điều hành.
-#[allow(dead_code)] // dùng từ F-01
 pub fn data_dir() -> PathBuf {
     data_dir_from(std::env::var_os(ENV_DATA_DIR).map(PathBuf::from))
 }
 
-#[allow(dead_code)]
 fn data_dir_from(override_dir: Option<PathBuf>) -> PathBuf {
     if let Some(dir) = override_dir.filter(|d| !d.as_os_str().is_empty()) {
         return dir;
@@ -23,7 +20,6 @@ fn data_dir_from(override_dir: Option<PathBuf>) -> PathBuf {
 }
 
 /// Thư mục chứa binary core (yt-dlp, ffmpeg).
-#[allow(dead_code)] // dùng từ F-01
 pub fn bin_dir(data: &Path) -> PathBuf {
     data.join("bin")
 }

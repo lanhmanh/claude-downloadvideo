@@ -3,6 +3,13 @@
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), version theo SemVer.
 
 ## [Unreleased]
+### Added (v0.2.0 — F-01 Quản lý core)
+- Tab Core: tải yt-dlp và ffmpeg/ffprobe chính thức, kiểm SHA256 trước khi cài, ghi file tạm rồi thay bản cũ; sai checksum thì hủy và giữ bản cũ.
+- Dùng ffmpeg có sẵn trên máy (PATH, Homebrew, MacPorts).
+- Banner đỏ khi thiếu core, banner vàng khi có bản mới; tự kiểm bản mới mỗi 24 giờ (tắt được), nút Kiểm tra ngay.
+### Removed
+- Biến `DV_GITHUB_TOKEN`: bản mới nhất của yt-dlp đọc từ redirect `/releases/latest`, không dùng GitHub API.
+
 ### Added
 - README: hướng dẫn cài đặt và sử dụng đầy đủ (tùy chọn đầu ra, mẫu tên, cú pháp hàng đợi, dò link, lỗi thường gặp).
 - Script dòng lệnh tạm `scripts/dl.sh` và `scripts/yt-dlp.conf` (sửa lỗi tên file quá dài).
