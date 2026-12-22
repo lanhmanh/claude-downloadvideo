@@ -89,11 +89,20 @@ pub fn extract_binaries(
     names: &[&str],
     bin_dir: &Path,
 ) -> Result<Vec<PathBuf>, String> {
+    extract_binaries_limited(zip_path, names, bin_dir, MAX_DOWNLOAD_BYTES)
+}
+
+fn extract_binaries_limited(
+    zip_path: &Path,
+    names: &[&str],
+    bin_dir: &Path,
+    max_bytes: u64,
+) -> Result<Vec<PathBuf>, String> {
     let temps: Vec<PathBuf> = names
         .iter()
         .map(|n| bin_dir.join(format!(".{n}.tmp")))
         .collect();
-    let result = extract_to_temps(zip_path, names, &temps).and_then(|_| {
+    let result = extract_to_temps(zip_path, names, &temps, max_bytes).and_then(|_| {
         let mut placed = Vec::new();
         for (name, tmp) in names.iter().zip(&temps) {
             let dest = bin_dir.join(name);
@@ -110,7 +119,12 @@ pub fn extract_binaries(
     result
 }
 
-fn extract_to_temps(zip_path: &Path, names: &[&str], temps: &[PathBuf]) -> Result<(), String> {
+fn extract_to_temps(
+    zip_path: &Path,
+    names: &[&str],
+    temps: &[PathBuf],
+    max_bytes: u64,
+) -> Result<(), String> {
     let file = File::open(zip_path).map_err(|e| e.to_string())?;
     let mut archive = zip::ZipArchive::new(file).map_err(|e| format!("File zip lỗi: {e}"))?;
     for (name, tmp) in names.iter().zip(temps) {
@@ -129,8 +143,15 @@ fn extract_to_temps(zip_path: &Path, names: &[&str], temps: &[PathBuf]) -> Resul
         };
         let mut entry = archive.by_index(i).map_err(|e| e.to_string())?;
         let mut out = File::create(tmp).map_err(|e| e.to_string())?;
-        let mut limited = (&mut entry).take(MAX_DOWNLOAD_BYTES);
-        io::copy(&mut limited, &mut out).map_err(|e| e.to_string())?;
+        // Đọc tối đa max+1 byte: vượt trần thì báo lỗi, không cắt ngắn trong im lặng.
+        let mut limited = (&mut entry).take(max_bytes + 1);
+        let copied = io::copy(&mut limited, &mut out).map_err(|e| e.to_string())?;
+        if copied > max_bytes {
+            return Err(format!(
+                "{name} trong zip vượt quá {} MB, đã hủy",
+                max_bytes / 1_048_576
+            ));
+        }
     }
     Ok(())
 }
@@ -233,6 +254,22 @@ mod tests {
         assert_eq!(fs::read(bin.join("ffmpeg.exe")).unwrap(), b"FF");
         assert_eq!(fs::read(bin.join("ffprobe.exe")).unwrap(), b"FP");
         assert!(!d.join("evil").exists());
+    }
+
+    #[test]
+    fn test_US01_oversized_zip_entry_is_rejected_not_truncated() {
+        let d = temp_dir("bigentry");
+        let zip_path = d.join("ff.zip");
+        write_zip(&zip_path, &[("ffmpeg", &[7u8; 64])]);
+        let bin = d.join("bin");
+        fs::create_dir_all(&bin).unwrap();
+        fs::write(bin.join("ffmpeg"), "OLD").unwrap();
+        let err = extract_binaries_limited(&zip_path, &["ffmpeg"], &bin, 32).unwrap_err();
+        assert!(err.contains("vượt quá"));
+        assert_eq!(fs::read_to_string(bin.join("ffmpeg")).unwrap(), "OLD");
+        assert!(!bin.join(".ffmpeg.tmp").exists());
+        let ok = extract_binaries_limited(&zip_path, &["ffmpeg"], &bin, 64).unwrap();
+        assert_eq!(ok.len(), 1);
     }
 
     #[test]
