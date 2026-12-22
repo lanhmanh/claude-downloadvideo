@@ -6,8 +6,10 @@
 mod app;
 mod core_mgr;
 mod fonts;
+mod options;
 mod paths;
 mod process;
+mod settings;
 mod ui;
 
 fn main() -> eframe::Result {
