@@ -1,0 +1,12 @@
+
+graphify-out/
+docs/history/
+target/
+downloads/
+.env
+.env.*
+!.env.example
+.DS_Store
+*.part
+*.ytdl
+.claude/settings.local.json
