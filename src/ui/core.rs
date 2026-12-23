@@ -62,6 +62,10 @@ impl CoreUi {
         }
     }
 
+    pub fn set_downloading(&mut self, downloading: bool) {
+        self.downloading = downloading;
+    }
+
     /// Hàng đợi không bắt đầu mục mới khi core đang kiểm, đang cài hoặc chờ cài.
     pub fn blocks_downloads(&self) -> bool {
         self.busy || self.pending_install

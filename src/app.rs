@@ -85,6 +85,8 @@ impl eframe::App for DvApp {
             self.tab = Tab::Queue;
         }
         self.queue.poll(&ctx, &rc);
+        // Mục mới có thể vừa bắt đầu: báo lại cho Core trước khi vẽ nút Cập nhật (AC-02.3).
+        self.core.set_downloading(self.queue.downloading());
         egui::Panel::top("tabs").show(ui, |ui| {
             ui.horizontal(|ui| {
                 for tab in Tab::ALL {

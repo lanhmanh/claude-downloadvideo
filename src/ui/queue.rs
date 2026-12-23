@@ -84,7 +84,14 @@ impl QueueUi {
         options: OutputOptions,
         referer: Option<String>,
     ) {
-        self.queue.add(url, title, options, referer);
+        let Ok(url) = crate::analyze::validate_url(&url) else {
+            self.message = Some(Err(format!("Bỏ qua link không hợp lệ: {url}")));
+            return;
+        };
+        let referer = referer
+            .and_then(|r| crate::analyze::validate_url(&r).ok())
+            .map(|u| u.to_string());
+        self.queue.add(url.to_string(), title, options, referer);
         self.save();
     }
 

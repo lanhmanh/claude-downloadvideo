@@ -62,7 +62,36 @@ pub fn parse_progress(line: &str) -> Option<(f32, String, String)> {
     ))
 }
 
-/// Che giá trị header nhạy cảm nếu xuất hiện trong log (ví dụ khi yt-dlp in lỗi HTTP).
+/// Độ dài tối đa một dòng log giữ lại.
+const MAX_LINE: usize = 4096;
+
+/// Byte của một dòng → chuỗi (lossy), bỏ xuống dòng, cắt còn `MAX_LINE` byte.
+pub fn clip_line(buf: &[u8]) -> String {
+    let s = String::from_utf8_lossy(buf);
+    let s = s.trim_end_matches(['\n', '\r']);
+    if s.len() <= MAX_LINE {
+        return s.to_string();
+    }
+    let mut end = MAX_LINE;
+    while !s.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}…", &s[..end])
+}
+
+/// Tên tham số query có thể chứa bí mật (link ký, token).
+const SECRET_PARAMS: [&str; 8] = [
+    "token",
+    "sig",
+    "signature",
+    "key",
+    "auth",
+    "session",
+    "password",
+    "policy",
+];
+
+/// Che giá trị header nhạy cảm, tham số query bí mật và `user:pass@` trong URL.
 pub fn redact(line: &str) -> String {
     let lower = line.to_ascii_lowercase();
     for key in ["set-cookie:", "cookie:", "authorization:"] {
@@ -70,7 +99,53 @@ pub fn redact(line: &str) -> String {
             return format!("{}{} [đã che]", &line[..p], &line[p..p + key.len()]);
         }
     }
-    line.to_string()
+    redact_urls(line)
+}
+
+fn redact_urls(line: &str) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut rest = line;
+    while let Some(p) = rest.find("://") {
+        out.push_str(&rest[..p + 3]);
+        let after = &rest[p + 3..];
+        let end = after
+            .find(|c: char| c.is_whitespace() || "\"'<>".contains(c))
+            .unwrap_or(after.len());
+        let url = &after[..end];
+        let host_start = url.find('/').unwrap_or(url.len());
+        let (auth_host, tail) = url.split_at(host_start);
+        match auth_host.rsplit_once('@') {
+            Some((_, host)) => {
+                out.push_str("[đã che]@");
+                out.push_str(host);
+            }
+            None => out.push_str(auth_host),
+        }
+        match tail.split_once('?') {
+            Some((path, query)) => {
+                out.push_str(path);
+                out.push('?');
+                let parts: Vec<String> = query
+                    .split('&')
+                    .map(|kv| match kv.split_once('=') {
+                        Some((k, _))
+                            if SECRET_PARAMS
+                                .iter()
+                                .any(|s| k.to_ascii_lowercase().contains(s)) =>
+                        {
+                            format!("{k}=[đã che]")
+                        }
+                        _ => kv.to_string(),
+                    })
+                    .collect();
+                out.push_str(&parts.join("&"));
+            }
+            None => out.push_str(tail),
+        }
+        rest = &after[end..];
+    }
+    out.push_str(rest);
+    out
 }
 
 /// Đường dẫn file đích yt-dlp đang ghi, từ dòng `[download] Destination: …`.
@@ -159,9 +234,19 @@ fn run_job(job: &Job, tx: &Sender<RunEvent>, cancel: &AtomicBool, notify: &dyn F
         .map(|(k, r)| {
             let ltx = ltx.clone();
             std::thread::spawn(move || {
-                for line in BufReader::new(r).lines().map_while(Result::ok) {
-                    if ltx.send((k == 1, line)).is_err() {
-                        break;
+                // Đọc tới EOF kể cả byte không phải UTF-8; mỗi dòng cắt còn MAX_LINE byte.
+                let mut reader = BufReader::new(r);
+                let mut buf = Vec::new();
+                loop {
+                    buf.clear();
+                    match reader.read_until(b'\n', &mut buf) {
+                        Ok(0) | Err(_) => break,
+                        Ok(_) => {
+                            let line = clip_line(&buf);
+                            if ltx.send((k == 1, line)).is_err() {
+                                break;
+                            }
+                        }
                     }
                 }
             })
@@ -259,6 +344,27 @@ mod tests {
             "authorization: [đã che]"
         );
         assert_eq!(redact("[download] 10%"), "[download] 10%");
+        assert_eq!(
+            redact(
+                "ERROR: 403 https://cdn.example.com/v/a.m3u8?Signature=abc&x=1&access_token=t ok"
+            ),
+            "ERROR: 403 https://cdn.example.com/v/a.m3u8?Signature=[đã che]&x=1&access_token=[đã che] ok"
+        );
+        assert_eq!(
+            redact("proxy http://user:pa@ss@10.0.0.1:8080/ x"),
+            "proxy http://[đã che]@10.0.0.1:8080/ x"
+        );
+        assert_eq!(
+            redact("https://a.example.com/watch?v=1"),
+            "https://a.example.com/watch?v=1"
+        );
+    }
+
+    #[test]
+    fn test_US09_clip_line_lossy_and_capped() {
+        assert_eq!(clip_line(b"ti\xffu\r\n"), "ti\u{fffd}u");
+        let long = vec![b'a'; 10_000];
+        assert_eq!(clip_line(&long).len(), MAX_LINE + "…".len());
     }
 
     #[test]

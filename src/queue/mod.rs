@@ -166,17 +166,23 @@ impl Queue {
         };
         match serde_json::from_str::<Self>(&text) {
             Ok(mut q) => {
+                // Giữ bản chuẩn hóa của URL và referer (bỏ TAB/CR/LF lọt qua khi sửa tay).
                 q.items
-                    .retain(|i| crate::analyze::validate_url(&i.url).is_ok());
+                    .retain_mut(|i| match crate::analyze::validate_url(&i.url) {
+                        Ok(u) => {
+                            i.url = u.to_string();
+                            true
+                        }
+                        Err(_) => false,
+                    });
                 for i in &mut q.items {
+                    i.referer = i
+                        .referer
+                        .as_deref()
+                        .and_then(|r| crate::analyze::validate_url(r).ok())
+                        .map(|u| u.to_string());
                     if i.status == Status::Running {
                         i.status = Status::Waiting;
-                    }
-                    if i.referer
-                        .as_deref()
-                        .is_some_and(|r| crate::analyze::validate_url(r).is_err())
-                    {
-                        i.referer = None;
                     }
                 }
                 q.next_id = q
@@ -262,6 +268,8 @@ fn fixed_args() -> Vec<String> {
         "--ignore-config",
         "--newline",
         "--no-colors",
+        "--encoding",
+        "utf-8",
         "--progress-template",
         "download:DV|%(progress._percent_str)s|%(progress._speed_str)s|%(progress._eta_str)s",
         "--retries",
