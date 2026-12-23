@@ -28,6 +28,7 @@ fn main() -> eframe::Result {
         options,
         Box::new(|cc| {
             fonts::install_fallback_fonts(&cc.egui_ctx);
+            ui::layout::apply_style(&cc.egui_ctx);
             Ok(Box::new(app::DvApp::new()))
         }),
     )

@@ -6,6 +6,9 @@
 ### Added (v0.6.0 — F-05 Help trong app)
 - Tab Help: hiển thị phần "Sử dụng" tới hết "Lỗi thường gặp" của README (nhúng lúc build, một nguồn duy nhất); sơ đồ flow thành một dòng 4 bước; có số phiên bản.
 - Thư viện `egui_commonmark` 0.27 (MIT OR Apache-2.0) để hiển thị markdown.
+- Tab Tải: ô "Định dạng khi thêm" (Theo Cài đặt / Video / MP3 / Cả hai + chất lượng) cho Thêm vào hàng đợi, Thêm tất cả và link dò được.
+### Changed
+- Bố cục: mỗi phần một khung có tiêu đề, khoảng cách và lề thống nhất, cột nhãn thẳng hàng, ô nhập giãn theo bề rộng cửa sổ, thanh tab to hơn.
 ### Fixed
 - README: dòng trạng thái còn ghi v0.2.0.
 - Không dán (Cmd+V / Ctrl+V) hay sao chép được trong app, và không mở được link: bật lại feature `clipboard`, `links` của eframe (bị tắt khi khởi tạo dự án). Có test giữ hai feature này.

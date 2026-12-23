@@ -129,8 +129,9 @@ impl CoreUi {
             return;
         };
         let mut clicked = false;
+        ui.add_space(4.0);
         ui.horizontal(|ui| {
-            ui.colored_label(color, text);
+            ui.colored_label(color, egui::RichText::new(text).strong());
             clicked = ui
                 .add_enabled(
                     !self.busy && !self.pending_install,
@@ -147,14 +148,20 @@ impl CoreUi {
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Core: yt-dlp và ffmpeg");
-        ui.label("App tự tải bản chính thức, kiểm SHA256 trước khi cài. ffmpeg có sẵn trên máy (Homebrew, MacPorts, PATH) thì dùng luôn.");
-        ui.add_space(8.0);
+        use crate::ui::layout;
+        layout::title(ui, "Core: yt-dlp và ffmpeg");
+        ui.weak("App tự tải bản chính thức, kiểm SHA256 trước khi cài. ffmpeg có sẵn trên máy (Homebrew, MacPorts, PATH) thì dùng luôn.");
+        ui.add_space(layout::SECTION_GAP);
+        layout::section(ui, "Trạng thái", |ui| self.status(ui));
+        layout::section(ui, "Thao tác", |ui| self.actions(ui));
+    }
 
+    fn status(&self, ui: &mut egui::Ui) {
         if let Some(s) = &self.snapshot {
             egui::Grid::new("core_grid")
                 .striped(true)
                 .num_columns(5)
+                .spacing([24.0, 8.0])
                 .show(ui, |ui| {
                     for h in ["Công cụ", "Phiên bản", "Nguồn", "Bản mới nhất", "Đường dẫn"]
                     {
@@ -173,12 +180,16 @@ impl CoreUi {
             let last = s.state.last_check.map_or("chưa".to_string(), |t| {
                 format!("{} giờ trước", (now_secs().saturating_sub(t)) / 3600)
             });
-            ui.label(format!("Lần kiểm bản mới gần nhất: {last}"));
+            ui.weak(format!("Lần kiểm bản mới gần nhất: {last}"));
         } else {
-            ui.label("Đang dò core…");
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.label("Đang dò core…");
+            });
         }
+    }
 
-        ui.add_space(8.0);
+    fn actions(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
         ui.horizontal(|ui| {
             let needs = self.snapshot.as_ref().is_none_or(|s| {

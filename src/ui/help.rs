@@ -20,7 +20,7 @@ impl HelpUi {
             ui.heading("Hướng dẫn sử dụng");
             ui.weak(concat!("DownloadVideo ", env!("CARGO_PKG_VERSION")));
         });
-        ui.separator();
+        ui.add_space(crate::ui::layout::SECTION_GAP);
         egui::ScrollArea::vertical().show(ui, |ui| {
             CommonMarkViewer::new().show(ui, &mut self.cache, &self.text);
         });

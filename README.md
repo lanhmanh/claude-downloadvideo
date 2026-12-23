@@ -131,7 +131,7 @@ Dòng sai cú pháp được báo "Dòng N: …", các dòng đúng vẫn đư�
 | Thao tác | Kết quả |
 |---|---|
 | Dán danh sách → **Thêm vào hàng đợi** | Các mục ở trạng thái **Chờ**, kèm nhãn tùy chọn |
-| Tab Tải → **Thêm vào hàng đợi** / **Thêm tất cả** / link dò được | Mục mới dùng tùy chọn mặc định, app chuyển sang tab Hàng đợi; link dò được gửi kèm `--referer` là trang gốc |
+| Tab Tải → **Thêm vào hàng đợi** / **Thêm tất cả** / link dò được | Mục mới dùng định dạng chọn ở ô **Định dạng khi thêm** (mặc định: theo Cài đặt), app chuyển sang tab Hàng đợi; link dò được gửi kèm `--referer` là trang gốc |
 | **Bắt đầu** | Tải lần lượt từng mục Chờ, một mục một lúc; thanh tiến độ, tốc độ, thời gian còn lại |
 | **Hủy** | Dừng yt-dlp và ffmpeg con, xóa file `.part` dở, mục thành **Đã hủy**, chuyển mục kế |
 | **Thử lại** | Mục Lỗi hoặc Đã hủy về lại Chờ |
@@ -149,6 +149,7 @@ Dòng sai cú pháp được báo "Dòng N: …", các dòng đúng vẫn đư�
 |---|---|
 | Dán link → **Phân tích** (hoặc Enter) | Nguồn, tiêu đề, kênh, thời lượng, trạng thái live; mục **Định dạng** liệt kê ID, đuôi, độ phân giải, codec, dung lượng (`~` là ước tính) |
 | Link playlist | Số video và danh sách tiêu đề, thời lượng |
+| Ô **Định dạng khi thêm** | Chọn **Theo Cài đặt** (mặc định), **Video**, **MP3** hoặc **Cả hai**, rồi chọn độ phân giải, đuôi, bitrate MP3. Áp dụng cho Thêm vào hàng đợi, Thêm tất cả và link dò được. Mỗi lần phân tích link mới, ô trở về Theo Cài đặt |
 | Link không phải http/https | Báo lỗi ngay, không chạy yt-dlp |
 | Lỗi khác (riêng tư, cần đăng nhập, bị chặn vùng) | Dòng lỗi của yt-dlp; thử cập nhật core hoặc thêm `--cookies-from-browser chrome` ở tab Cài đặt |
 
