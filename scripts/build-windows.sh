@@ -41,6 +41,12 @@ else
     echo "Cần rustup để thêm target $TARGET. Cài: https://rustup.rs" >&2; exit 1; }
 fi
 
+# Không nhúng đường dẫn máy build (tên tài khoản trong $HOME, thư mục dự án) vào binary.
+# Trên Windows Git Bash, rustc thấy đường dẫn dạng C:\Users\…, nên đổi sang dạng đó.
+H="$HOME"; P="$PWD"
+if command -v cygpath >/dev/null; then H=$(cygpath -w "$HOME"); P=$(cygpath -w "$PWD"); fi
+export CARGO_ENCODED_RUSTFLAGS="--remap-path-prefix=$H=~"$'\x1f'"--remap-path-prefix=$P=."
+
 VER=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
 echo "== DownloadVideo $VER · Windows x64 ($TARGET) · $(cargo --version)"
 
@@ -52,6 +58,11 @@ cargo build --locked --release --target "$TARGET"
 EXE="target/$TARGET/release/downloadvideo.exe"
 [ -f "$EXE" ] || { echo "Không thấy $EXE" >&2; exit 1; }
 
+for leak in "$HOME/" "$PWD/" "$H" "$P"; do
+  if LC_ALL=C grep -qaF "$leak" "$EXE"; then
+    echo "Binary còn đường dẫn máy build (lộ tên tài khoản hoặc thư mục dự án). Không đóng gói." >&2; exit 1
+  fi
+done
 STAGE="target/windows/DownloadVideo"
 rm -rf "$STAGE"
 mkdir -p "$STAGE" dist
