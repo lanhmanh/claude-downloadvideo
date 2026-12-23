@@ -13,6 +13,10 @@ pub struct CoreUi {
     progress: Option<(String, u64, Option<u64>)>,
     message: Option<Result<String, String>>,
     started: bool,
+    /// Hàng đợi đang tải (app đặt mỗi frame).
+    downloading: bool,
+    /// AC-02.3: người dùng bấm cập nhật khi đang tải → chờ mục hiện tại xong.
+    pending_install: bool,
 }
 
 impl CoreUi {
@@ -27,6 +31,8 @@ impl CoreUi {
             progress: None,
             message: None,
             started: false,
+            downloading: false,
+            pending_install: false,
         }
     }
 
@@ -42,11 +48,40 @@ impl CoreUi {
         });
     }
 
+    /// Bấm Tải core / Cập nhật: đang tải video thì hoãn tới khi mục hiện tại xong (AC-02.3).
+    /// Trả true nếu được cài ngay.
+    fn request_install(&mut self) -> bool {
+        if self.downloading {
+            self.pending_install = true;
+            self.message = Some(Ok(
+                "Đang tải video: sẽ cập nhật core khi mục hiện tại xong.".into(),
+            ));
+            false
+        } else {
+            true
+        }
+    }
+
+    pub fn set_downloading(&mut self, downloading: bool) {
+        self.downloading = downloading;
+    }
+
+    /// Hàng đợi không bắt đầu mục mới khi core đang kiểm, đang cài hoặc chờ cài.
+    pub fn blocks_downloads(&self) -> bool {
+        self.busy || self.pending_install
+    }
+
     /// Gọi mỗi frame: lần đầu dò core (và kiểm bản mới nếu đến hạn), rồi nhận sự kiện.
-    pub fn poll(&mut self, ctx: &egui::Context) {
+    /// `downloading`: hàng đợi đang chạy một mục.
+    pub fn poll(&mut self, ctx: &egui::Context, downloading: bool) {
+        self.downloading = downloading;
         if !self.started {
             self.started = true;
             self.run(ctx, Job::Check { force: false });
+        }
+        if self.pending_install && !downloading && !self.busy {
+            self.pending_install = false;
+            self.run(ctx, Job::Install);
         }
         while let Ok(event) = self.rx.try_recv() {
             match event {
@@ -97,12 +132,17 @@ impl CoreUi {
         ui.horizontal(|ui| {
             ui.colored_label(color, text);
             clicked = ui
-                .add_enabled(!self.busy, egui::Button::new(button))
+                .add_enabled(
+                    !self.busy && !self.pending_install,
+                    egui::Button::new(button),
+                )
                 .clicked();
         });
         if clicked {
             let ctx = ui.ctx().clone();
-            self.run(&ctx, Job::Install);
+            if self.request_install() {
+                self.run(&ctx, Job::Install);
+            }
         }
     }
 
@@ -154,8 +194,12 @@ impl CoreUi {
                 "Cập nhật"
             };
             if ui
-                .add_enabled(!self.busy && needs, egui::Button::new(label))
+                .add_enabled(
+                    !self.busy && !self.pending_install && needs,
+                    egui::Button::new(label),
+                )
                 .clicked()
+                && self.request_install()
             {
                 self.run(&ctx, Job::Install);
             }
@@ -249,4 +293,21 @@ fn now_secs() -> u64 {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_US02_update_waits_for_running_download() {
+        let mut c = CoreUi::new(std::env::temp_dir().join("dv-core-ui-test"));
+        c.downloading = true;
+        assert!(!c.request_install(), "đang tải thì chưa cài");
+        assert!(c.pending_install && c.blocks_downloads());
+        c.downloading = false;
+        c.pending_install = false;
+        assert!(c.request_install(), "không tải thì cài ngay");
+        assert!(!c.blocks_downloads());
+    }
 }

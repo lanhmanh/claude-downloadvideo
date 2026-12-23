@@ -10,6 +10,7 @@ mod fonts;
 mod options;
 mod paths;
 mod process;
+mod queue;
 mod settings;
 mod ui;
 

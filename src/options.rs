@@ -343,6 +343,12 @@ const BLOCKED_SHORT: [char; 12] = ['o', 'P', 'a', 'U', 'u', 'p', '2', 'n', 'v', 
 pub fn parse_extra_args(s: &str) -> Result<Vec<String>, String> {
     let args = split_quoted(s)?;
     for a in &args {
+        // Chữ trơn trước `--` bị yt-dlp coi là link và tải cùng mọi mục.
+        if !a.starts_with('-') && a.contains("://") {
+            return Err(format!(
+                "\"{a}\" sẽ bị tải cùng mọi mục. Link dán vào hàng đợi; giá trị của tùy chọn dùng dạng --tùy-chọn=giá-trị."
+            ));
+        }
         if let Some(long) = a.strip_prefix("--") {
             let name = long.split('=').next().unwrap_or_default();
             let given = format!("--{name}");
@@ -777,9 +783,12 @@ mod tests {
             "-O title",
             "--print filename",
             "--write-info-json",
+            "https://extra.example.com/v",
+            "--proxy http://127.0.0.1:8080",
         ] {
             assert!(parse_extra_args(bad).is_err(), "phải chặn: {bad}");
         }
+        assert!(parse_extra_args("--proxy=http://127.0.0.1:8080").is_ok());
         assert!(
             parse_extra_args(
                 "-N 4 --limit-rate 2M -S vcodec:h264 --no-exec --cookies-from-browser firefox"
