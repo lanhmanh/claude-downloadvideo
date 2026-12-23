@@ -8,7 +8,13 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 
 const RED: egui::Color32 = egui::Color32::from_rgb(190, 40, 40);
 const AMBER: egui::Color32 = egui::Color32::from_rgb(170, 110, 0);
-const QUEUE_LATER: &str = "Hàng đợi có ở bản sau (F-04).";
+
+/// Yêu cầu thêm vào hàng đợi; app chuyển sang tab Hàng đợi với tùy chọn mặc định.
+pub struct AddRequest {
+    pub url: String,
+    pub title: String,
+    pub referer: Option<String>,
+}
 
 enum Msg {
     Info(String, Result<MediaInfo, AnalyzeError>),
@@ -33,6 +39,8 @@ pub struct DownloadUi {
     extractors: Option<Result<Vec<String>, String>>,
     loading_extractors: bool,
     query: String,
+    /// App lấy ra mỗi frame và thêm vào hàng đợi.
+    pub outbox: Vec<AddRequest>,
 }
 
 impl DownloadUi {
@@ -47,6 +55,7 @@ impl DownloadUi {
             extractors: None,
             loading_extractors: false,
             query: String::new(),
+            outbox: Vec::new(),
         }
     }
 
@@ -56,7 +65,12 @@ impl DownloadUi {
                 Msg::Info(url, r) => {
                     self.busy = None;
                     self.view = match r {
-                        Ok(info) => View::Info(info),
+                        Ok(mut info) => {
+                            if analyze::validate_url(&info.webpage_url).is_err() {
+                                info.webpage_url = url;
+                            }
+                            View::Info(info)
+                        }
                         Err(AnalyzeError::Unsupported) => match url::Url::parse(&url) {
                             Ok(u) => View::Unsupported(u),
                             Err(e) => View::Error(e.to_string()),
@@ -157,7 +171,7 @@ impl DownloadUi {
                 ui.colored_label(RED, e);
                 ui.weak("Thử: cập nhật core ở tab Core; video riêng tư thì thêm --cookies-from-browser chrome ở tab Cài đặt.");
             }
-            View::Info(info) => info_card(ui, info),
+            View::Info(info) => info_card(ui, info, &mut self.outbox),
             View::Unsupported(page) => {
                 ui.colored_label(AMBER, "yt-dlp chưa hỗ trợ trang này.");
                 ui.label("App có thể đọc HTML của trang để tìm link video thật (m3u8, mpd, mp4, og:video, thẻ video).");
@@ -171,7 +185,7 @@ impl DownloadUi {
                     sniff_page = Some(page.clone());
                 }
             }
-            View::Sniffed(page, found) => sniffed(ui, page, found),
+            View::Sniffed(page, found) => sniffed(ui, page, found, &mut self.outbox),
         }
         if let Some(page) = sniff_page {
             self.busy = Some("Đang dò link trong trang…");
@@ -234,7 +248,7 @@ impl DownloadUi {
     }
 }
 
-fn info_card(ui: &mut egui::Ui, info: &MediaInfo) {
+fn info_card(ui: &mut egui::Ui, info: &MediaInfo, outbox: &mut Vec<AddRequest>) {
     egui::Grid::new("info")
         .num_columns(2)
         .spacing([16.0, 4.0])
@@ -259,8 +273,19 @@ fn info_card(ui: &mut egui::Ui, info: &MediaInfo) {
     ui.add_space(6.0);
     if let Some(entries) = &info.entries {
         ui.strong(format!("Playlist: {} video", entries.len()));
-        ui.add_enabled(false, egui::Button::new("Thêm tất cả vào hàng đợi"))
-            .on_disabled_hover_text(QUEUE_LATER);
+        if ui
+            .add_enabled(
+                !entries.is_empty(),
+                egui::Button::new("Thêm tất cả vào hàng đợi"),
+            )
+            .clicked()
+        {
+            outbox.extend(entries.iter().map(|e| AddRequest {
+                url: e.url.clone(),
+                title: e.title.clone(),
+                referer: None,
+            }));
+        }
         egui::ScrollArea::vertical()
             .id_salt("entries")
             .max_height(260.0)
@@ -279,8 +304,13 @@ fn info_card(ui: &mut egui::Ui, info: &MediaInfo) {
             });
         return;
     }
-    ui.add_enabled(false, egui::Button::new("Thêm vào hàng đợi"))
-        .on_disabled_hover_text(QUEUE_LATER);
+    if ui.button("Thêm vào hàng đợi").clicked() {
+        outbox.push(AddRequest {
+            url: info.webpage_url.clone(),
+            title: info.title.clone(),
+            referer: None,
+        });
+    }
     ui.collapsing(format!("Định dạng ({})", info.formats.len()), |ui| {
         egui::Grid::new("formats")
             .num_columns(6)
@@ -325,7 +355,12 @@ fn info_card(ui: &mut egui::Ui, info: &MediaInfo) {
     });
 }
 
-fn sniffed(ui: &mut egui::Ui, page: &url::Url, found: &[sniff::Found]) {
+fn sniffed(
+    ui: &mut egui::Ui,
+    page: &url::Url,
+    found: &[sniff::Found],
+    outbox: &mut Vec<AddRequest>,
+) {
     if found.is_empty() {
         ui.colored_label(AMBER, "Không tìm thấy link media trong HTML của trang.");
         ui.label("Link có thể do JavaScript tạo ra sau khi trang tải. Mở trang bằng trình duyệt, F12 → tab Network, lọc m3u8 hoặc mpd, chuột phải → Copy URL, rồi dán link đó vào ô phân tích.");
@@ -354,8 +389,13 @@ fn sniffed(ui: &mut egui::Ui, page: &url::Url, found: &[sniff::Found]) {
                     if ui.button("Sao chép").clicked() {
                         ui.ctx().copy_text(f.url.clone());
                     }
-                    ui.add_enabled(false, egui::Button::new("Thêm vào hàng đợi"))
-                        .on_disabled_hover_text(QUEUE_LATER);
+                    if ui.button("Thêm vào hàng đợi").clicked() {
+                        outbox.push(AddRequest {
+                            url: f.url.clone(),
+                            title: String::new(),
+                            referer: Some(page.to_string()),
+                        });
+                    }
                 });
                 ui.end_row();
             }

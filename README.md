@@ -7,9 +7,9 @@ App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải 
 | Tính năng | Mô tả | Trạng thái |
 |---|---|---|
 | Core | Tự tải, kiểm tra và cập nhật yt-dlp, ffmpeg | Có (v0.2.0) |
-| Tùy chọn đầu ra | Thư mục, Video / MP3 / Cả hai, chất lượng, mẫu tên file | Có (v0.3.0), dùng khi có Hàng đợi |
-| Phân tích link | Xem thông tin, định dạng; dò link video thật trong trang | Có (v0.4.0); nút Thêm vào hàng đợi bật khi có Hàng đợi |
-| Hàng đợi | Dán nhiều link, mỗi link một tùy chọn, tải lần lượt | Chưa có |
+| Tùy chọn đầu ra | Thư mục, Video / MP3 / Cả hai, chất lượng, mẫu tên file | Có (v0.3.0) |
+| Phân tích link | Xem thông tin, định dạng; dò link video thật trong trang | Có (v0.4.0) |
+| Hàng đợi | Dán nhiều link, mỗi link một tùy chọn, tải lần lượt | Có (v0.5.0) |
 | Help | Hướng dẫn ngay trong app | Chưa có |
 
 <a id="install"></a>
@@ -93,6 +93,8 @@ Cài đặt lưu ở `settings.json` trong thư mục dữ liệu của app. Nú
 
 Nên giữ phần cắt theo byte (`.NB`). Caption Facebook hay tiêu đề tiếng Việt rất dài. macOS và Windows chỉ cho tên file tối đa 255 byte, mà mỗi ký tự có dấu tốn 2–3 byte. Vượt giới hạn này sẽ bị lỗi `File name too long`. Mẫu tên phải kết thúc bằng `%(ext)s`, không có thư mục `..`, không bắt đầu bằng `/`, `\`, `~`, ổ đĩa (`C:`) hay tiền tố `loại:` (`infojson:`…), không chứa biến môi trường (`$HOME`, `%USERPROFILE%`). Dấu `%` chỉ dùng cho token hoặc `%%`. Token chỉ nhận dạng đơn giản `%(tên)s`, `%(tên)d`, `%(tên).NB`; không nhận giá trị mặc định `|`, thay thế `&`, định dạng ngày `>`.
 
+Ô tham số thêm không nhận link trơn (`https://…` không đi sau tùy chọn dạng `--x=`), vì yt-dlp sẽ tải link đó cùng mọi mục: dùng `--proxy=http://…`.
+
 **Tham số bị chặn** trong ô tham số thêm, kể cả tên viết tắt (yt-dlp nhận `--exe` là `--exec`) và cờ ngắn ghép (`-xo`, `-4o`):
 
 | Nhóm | Tùy chọn |
@@ -114,7 +116,31 @@ https://vimeo.com/000000000 | both 1080
 # dòng bắt đầu bằng # được bỏ qua
 ```
 
-Dòng sai cú pháp được báo kèm số dòng, các dòng đúng vẫn được thêm. Mỗi lần chỉ tải một mục. Đóng app rồi mở lại vẫn còn các mục chưa tải.
+| Cú pháp sau `\|` | Ý nghĩa |
+|---|---|
+| (không có) | Dùng tùy chọn mặc định ở tab Cài đặt |
+| `video [best\|2160\|1440\|1080\|720\|480\|360]` | Video, chất lượng tối đa (thiếu thì lấy mặc định) |
+| `mp3 [320\|192\|128]` | Chỉ MP3, bitrate |
+| `both [chất lượng video]` | Một file video và một file mp3 |
+
+Dòng sai cú pháp được báo "Dòng N: …", các dòng đúng vẫn được thêm.
+
+### Tab Hàng đợi
+| Thao tác | Kết quả |
+|---|---|
+| Dán danh sách → **Thêm vào hàng đợi** | Các mục ở trạng thái **Chờ**, kèm nhãn tùy chọn |
+| Tab Tải → **Thêm vào hàng đợi** / **Thêm tất cả** / link dò được | Mục mới dùng tùy chọn mặc định, app chuyển sang tab Hàng đợi; link dò được gửi kèm `--referer` là trang gốc |
+| **Bắt đầu** | Tải lần lượt từng mục Chờ, một mục một lúc; thanh tiến độ, tốc độ, thời gian còn lại |
+| **Hủy** | Dừng yt-dlp và ffmpeg con, xóa file `.part` dở, mục thành **Đã hủy**, chuyển mục kế |
+| **Thử lại** | Mục Lỗi hoặc Đã hủy về lại Chờ |
+| **Log** | 100 dòng cuối của yt-dlp (đã che Cookie, Authorization) |
+| **Dừng sau mục này** | Tải xong mục đang chạy thì dừng |
+| **Xóa mục đã xong**, **Mở thư mục tải** | Dọn danh sách, mở thư mục đầu ra |
+
+- Hàng đợi lưu ở `queue.json` trong thư mục dữ liệu sau mỗi thay đổi. Mở lại app thấy các mục Chờ, Lỗi, Đã hủy; mục đang tải dở trở về Chờ.
+- Thư mục, mẫu tên, tham số thêm lấy theo cài đặt đã lưu lúc mục bắt đầu tải; kiểu và chất lượng cố định từ lúc thêm.
+- Bấm **Cập nhật** core khi đang tải: app chờ mục hiện tại xong mới thay core, trong lúc đó không bắt đầu mục mới.
+- Mỗi lần tải app chạy `yt-dlp --ignore-config --newline --progress-template … --retries 10 --fragment-retries 10 --no-mtime --ffmpeg-location <thư mục ffmpeg>` kèm tham số đầu ra, rồi `-- URL`.
 
 ### Tab Tải: phân tích link
 | Thao tác | Kết quả |

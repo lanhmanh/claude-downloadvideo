@@ -3,6 +3,13 @@
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), version theo SemVer.
 
 ## [Unreleased]
+### Added (v0.5.0 — F-04 Tải và hàng đợi)
+- Tab Hàng đợi: dán danh sách `URL | video 720` / `mp3 192` / `both 1080`, báo lỗi theo dòng; tải lần lượt một mục một lúc với tiến độ, tốc độ, thời gian còn lại; Hủy (dừng cả ffmpeg con, xóa `.part`), Thử lại, Log 100 dòng (che Cookie/Authorization), Dừng sau mục này.
+- `queue.json` lưu sau mỗi thay đổi; mở lại app mục đang tải dở về Chờ; mục có URL hoặc referer không phải http/https bị bỏ khi nạp.
+- Tab Tải: nút Thêm vào hàng đợi (video, cả playlist, link dò được kèm `--referer`).
+- Tab Core: bấm Cập nhật khi đang tải thì chờ mục hiện tại xong (AC-02.3).
+### Changed
+- Ô tham số thêm không nhận link trơn (`https://…`), vì yt-dlp tải nó cùng mọi mục; dùng dạng `--tùy-chọn=giá-trị`.
 ### Added (v0.4.0 — F-03 Phân tích link)
 - Tab Tải: phân tích link bằng `yt-dlp -J --flat-playlist` ở luồng nền (tối đa 180 giây): nguồn, tiêu đề, kênh, thời lượng, live, bảng định dạng, danh sách playlist. Chỉ nhận http/https.
 - Dò link trong trang khi yt-dlp báo `Unsupported URL`: tìm m3u8, mpd, mp4, webm, og:video, thẻ video/source, kể cả link escape trong JSON; bỏ trùng, ghi cách tìm thấy, sao chép link.
