@@ -2,7 +2,7 @@
 
 App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải video và mp3 từ link YouTube, Facebook, Dailymotion, TikTok và hơn 1.000 trang khác. Bên dưới app dùng [yt-dlp](https://github.com/yt-dlp/yt-dlp) và ffmpeg. App tự tải hai công cụ này, kiểm tra checksum, báo khi có bản mới và cập nhật bằng một nút bấm.
 
-> Trạng thái: **v0.2.0, đang phát triển.** Đã có cửa sổ 5 tab và phần quản lý core. Các tính năng còn lại được thêm dần theo từng bản.
+> Trạng thái: **v0.6.0, bản đầu tiên đủ tính năng, chưa phát hành bản build sẵn.** Build từ source theo mục Cài đặt. Đã chạy thử trên macOS Intel; Windows và macOS Apple Silicon chưa thử trên máy thật.
 
 | Tính năng | Mô tả | Trạng thái |
 |---|---|---|
@@ -10,7 +10,7 @@ App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải 
 | Tùy chọn đầu ra | Thư mục, Video / MP3 / Cả hai, chất lượng, mẫu tên file | Có (v0.3.0) |
 | Phân tích link | Xem thông tin, định dạng; dò link video thật trong trang | Có (v0.4.0) |
 | Hàng đợi | Dán nhiều link, mỗi link một tùy chọn, tải lần lượt | Có (v0.5.0) |
-| Help | Hướng dẫn ngay trong app | Chưa có |
+| Help | Hướng dẫn ngay trong app | Có (v0.6.0) |
 
 <a id="install"></a>
 ## Cài đặt
@@ -40,6 +40,8 @@ App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải 
 
 <a id="usage"></a>
 ## Sử dụng
+
+Phần từ đây tới hết "Lỗi thường gặp" cũng hiển thị trong tab **Help** của app.
 
 ```mermaid
 flowchart LR

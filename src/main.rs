@@ -7,6 +7,7 @@ mod analyze;
 mod app;
 mod core_mgr;
 mod fonts;
+mod help;
 mod options;
 mod paths;
 mod process;

@@ -38,6 +38,7 @@ pub struct DvApp {
     settings: ui::settings::SettingsUi,
     download: ui::download::DownloadUi,
     queue: ui::queue::QueueUi,
+    help: ui::help::HelpUi,
 }
 
 impl DvApp {
@@ -49,6 +50,7 @@ impl DvApp {
             settings: ui::settings::SettingsUi::new(data.clone()),
             download: ui::download::DownloadUi::new(),
             queue: ui::queue::QueueUi::new(data),
+            help: ui::help::HelpUi::new(),
         }
     }
 
@@ -100,7 +102,7 @@ impl eframe::App for DvApp {
             Tab::Queue => self.queue.show(ui, &rc),
             Tab::Core => self.core.show(ui),
             Tab::Settings => self.settings.show(ui),
-            Tab::Help => ui::placeholder(ui, "Hướng dẫn sử dụng (F-05)"),
+            Tab::Help => self.help.show(ui),
         });
     }
 }

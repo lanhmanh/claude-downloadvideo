@@ -3,6 +3,11 @@
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), version theo SemVer.
 
 ## [Unreleased]
+### Added (v0.6.0 — F-05 Help trong app)
+- Tab Help: hiển thị phần "Sử dụng" tới hết "Lỗi thường gặp" của README (nhúng lúc build, một nguồn duy nhất); sơ đồ flow thành một dòng 4 bước; có số phiên bản.
+- Thư viện `egui_commonmark` 0.27 (MIT OR Apache-2.0) để hiển thị markdown.
+### Fixed
+- README: dòng trạng thái còn ghi v0.2.0.
 ### Added (v0.5.0 — F-04 Tải và hàng đợi)
 - Tab Hàng đợi: dán danh sách `URL | video 720` / `mp3 192` / `both 1080`, báo lỗi theo dòng; tải lần lượt một mục một lúc với tiến độ, tốc độ, thời gian còn lại; Hủy (dừng cả ffmpeg con, xóa `.part`), Thử lại, Log 100 dòng (che Cookie/Authorization), Dừng sau mục này.
 - `queue.json` lưu sau mỗi thay đổi; mở lại app mục đang tải dở về Chờ; mục có URL hoặc referer không phải http/https bị bỏ khi nạp.
