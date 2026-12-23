@@ -3,6 +3,7 @@
 // Tên test giữ dạng test_US0x_* để truy vết user story (L2).
 #![cfg_attr(test, allow(non_snake_case))]
 
+mod analyze;
 mod app;
 mod core_mgr;
 mod fonts;

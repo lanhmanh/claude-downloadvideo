@@ -3,6 +3,11 @@
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), version theo SemVer.
 
 ## [Unreleased]
+### Added (v0.4.0 — F-03 Phân tích link)
+- Tab Tải: phân tích link bằng `yt-dlp -J --flat-playlist` ở luồng nền (tối đa 180 giây): nguồn, tiêu đề, kênh, thời lượng, live, bảng định dạng, danh sách playlist. Chỉ nhận http/https.
+- Dò link trong trang khi yt-dlp báo `Unsupported URL`: tìm m3u8, mpd, mp4, webm, og:video, thẻ video/source, kể cả link escape trong JSON; bỏ trùng, ghi cách tìm thấy, sao chép link.
+- Trang hỗ trợ: bảng 10 trang phổ biến kèm ghi chú, danh sách đầy đủ từ `yt-dlp --list-extractors` có ô tìm.
+- Thư viện `regex` 1 và `url` 2 (MIT OR Apache-2.0).
 ### Added (v0.3.0 — F-02 Tùy chọn đầu ra)
 - Tab Cài đặt: thư mục lưu (hộp thoại chọn thư mục), kiểu Video / MP3 / Cả hai, chất lượng video và mp4/mkv, bitrate mp3, mẫu tên file có preset, bảng token và xem trước tên, tham số yt-dlp thêm, xem trước lệnh yt-dlp.
 - Lưu cài đặt vào `settings.json` (ghi file tạm rồi đổi tên); file hỏng hoặc giá trị không hợp lệ thì dùng mặc định cho mục đó.
