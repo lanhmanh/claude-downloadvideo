@@ -2,7 +2,7 @@
 
 App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải video và mp3 từ link YouTube, Facebook, Dailymotion, TikTok và hơn 1.000 trang khác. Bên dưới app dùng [yt-dlp](https://github.com/yt-dlp/yt-dlp) và ffmpeg. App tự tải hai công cụ này, kiểm tra checksum, báo khi có bản mới và cập nhật bằng một nút bấm.
 
-> Trạng thái: **v0.6.0, bản đầu tiên đủ tính năng, chưa phát hành bản build sẵn.** Build từ source theo mục Cài đặt. Đã chạy thử trên macOS Intel; Windows và macOS Apple Silicon chưa thử trên máy thật.
+> Trạng thái: **v0.6.0, bản đầu tiên đủ tính năng.** Bản build sẵn cho macOS (universal) và Windows x64 ở [Releases](https://github.com/lanhmanh/claude-downloadvideo/releases). Đã chạy thử trên macOS Intel; Windows và macOS Apple Silicon chưa thử trên máy thật.
 
 | Tính năng | Mô tả | Trạng thái |
 |---|---|---|
@@ -23,6 +23,15 @@ App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải 
 | Rust (chỉ khi tự build) | 1.85 trở lên: <https://www.rust-lang.org/tools/install> |
 | Windows, khi tự build | Visual Studio Build Tools, workload "Desktop development with C++" |
 
+<a id="download"></a>
+### Tải bản build sẵn
+| Hệ điều hành | File trong [Releases](https://github.com/lanhmanh/claude-downloadvideo/releases) | Cách cài |
+|---|---|---|
+| macOS 10.15+ (Intel và Apple Silicon) | `DownloadVideo-<version>-macos-universal.zip` | Giải nén, kéo `DownloadVideo.app` vào Applications |
+| Windows 10/11 x64 | `DownloadVideo-<version>-windows-x64.zip` | Giải nén, chạy `DownloadVideo.exe` |
+
+Kiểm file tải về khớp checksum trong file `.sha256` đi kèm: macOS `shasum -a 256 <file.zip>`, Windows PowerShell `Get-FileHash <file.zip>`.
+
 ### Build từ source
 | # | Bước | Lệnh | Kết quả mong đợi |
 |---|---|---|---|
@@ -31,6 +40,18 @@ App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải 
 | 3 | Build | `cargo build --release` | Có `target/release/downloadvideo` (Windows: `downloadvideo.exe`) |
 | 4 | Chạy | `cargo run --release` | Cửa sổ app mở với 5 tab: Tải, Hàng đợi, Core, Cài đặt, Help |
 | 5 | Kiểm thử (tùy chọn) | `cargo test` | Tất cả test pass |
+
+<a id="package"></a>
+### Đóng gói bản phát hành (script)
+| Script | Chạy trên | Kết quả trong `dist/` |
+|---|---|---|
+| `scripts/build-macos.sh` | macOS | `DownloadVideo-<version>-macos-universal.zip` + `.sha256` (app universal, ký ad-hoc) |
+| `scripts/build-macos.sh --arch x86_64` hoặc `--arch arm64` | macOS | Bản một kiến trúc, không cần thêm target |
+| `scripts/build-windows.sh` | macOS/Linux (build chéo) hoặc Windows Git Bash | `DownloadVideo-<version>-windows-x64.zip` + `.sha256` |
+
+Script chạy `cargo test` trước (bỏ bằng `--no-test`), build `--locked --release`, tự thêm target Rust còn thiếu. Cần chuẩn bị một lần:
+- Bản universal và build chéo Windows cần [rustup](https://rustup.rs). Rust cài bằng Homebrew chỉ build được cho kiến trúc của máy. Trên macOS: `brew install rustup mingw-w64`, rồi `rustup toolchain install stable`.
+- Build chéo Windows cần mingw-w64 (`x86_64-w64-mingw32-gcc`). Trên máy Windows, script dùng target MSVC, cần Visual Studio Build Tools.
 
 ### Lần đầu mở app
 - **macOS:** bản build chưa ký số. Nếu máy báo "không xác minh được nhà phát triển", chuột phải vào app → Open, hoặc vào System Settings → Privacy & Security → Open Anyway.
