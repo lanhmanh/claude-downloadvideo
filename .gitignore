@@ -17,3 +17,9 @@ downloads/
 *.pem
 *.key
 cookies*.txt
+
+# Chỉ giữ trên máy (2026-12-23)
+CLAUDE.md
+CHANGELOG.md
+.claude/
+dist/
