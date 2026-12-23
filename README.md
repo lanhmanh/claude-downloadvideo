@@ -97,10 +97,10 @@ Nên giữ phần cắt theo byte (`.NB`). Caption Facebook hay tiêu đề ti�
 
 | Nhóm | Tùy chọn |
 |---|---|
-| App tự quản lý | `-o`/`--output`, `-P`/`--paths`, `--ffmpeg-location`, `-U`/`--update`, `--update-to` |
+| App tự quản lý | `-o`/`--output`, `-P`/`--paths`, `--ffmpeg-location`, `--avconv-location`, `-U`/`--update`, `--update-to` |
 | Chạy lệnh hoặc code ngoài | `--exec`, `--netrc-cmd`, `--downloader`, `--downloader-args`, `--postprocessor-args`/`--ppa`, `--use-postprocessor`, `--plugin-dirs`, `--alias`, `--js-runtimes`, `--remote-components` |
-| Đọc ghi file ngoài thư mục tải | `--cookies`, `--download-archive`, `-a`/`--batch-file`, `--config-locations`, `--load-info-json`, `--print-to-file`, `--enable-file-urls`, `--cache-dir`, `--netrc-location`, `--write-pages` |
-| Làm yếu bảo mật hoặc lộ cookie ra log | `--no-check-certificates`, `--legacy-server-connect`, `--prefer-insecure`, `--no-windows-filenames`, `--compat-options`, `--output-na-placeholder`, `-v`/`--verbose`, `--print-traffic`, `--dump-pages` |
+| Đọc ghi file ngoài thư mục tải | `--cookies`, `--download-archive`, `-a`/`--batch-file`, `--config-locations`, `--load-info-json`, `--print-to-file`, `--enable-file-urls`, `--cache-dir`, `--netrc-location`, `--write-pages`, `--load-pages` |
+| Làm yếu bảo mật hoặc lộ cookie ra log | `--no-check-certificates`, `--legacy-server-connect`, `--prefer-insecure`, `--no-windows-filenames`, `--compat-options`, `--output-na-placeholder`, `-v`/`--verbose`, `--print-traffic`, `--dump-pages`, `-j`/`--dump-json`, `-J`/`--dump-single-json`, `-O`/`--print`, `--print-json`, `--write-info-json` (info JSON có thể chứa cookie khi dùng `--cookies-from-browser`) |
 | Thông tin đăng nhập (sẽ bị lưu dạng chữ thường) | `-u`/`--username`, `-p`/`--password`, `-2`/`--twofactor`, `-n`/`--netrc`, `--video-password`, `--ap-*`, `--add-headers`, `--client-certificate*`. Video cần đăng nhập: dùng `--cookies-from-browser` |
 
 ### Hàng đợi: cú pháp dán nhiều link

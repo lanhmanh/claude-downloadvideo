@@ -225,6 +225,11 @@ fn template_literal(t: &str) -> Result<String, String> {
         let spec_len = tail
             .find(|c: char| !(c.is_ascii_digit() || ".-+# ".contains(c)))
             .unwrap_or(tail.len());
+        if !valid_format_spec(&tail[..spec_len]) {
+            return Err(format!(
+                "Token %({name}) có độ rộng hoặc độ chính xác không hợp lệ (tối đa 3 chữ số)."
+            ));
+        }
         let conv = tail[spec_len..].chars().next();
         if !matches!(conv, Some('s' | 'd' | 'B')) {
             return Err(format!(
@@ -237,6 +242,18 @@ fn template_literal(t: &str) -> Result<String, String> {
     }
     out.push_str(rest);
     Ok(out)
+}
+
+/// Phần giữa `)` và ký tự định dạng, đúng thứ tự Python: `[#0+- ]*\d{0,3}(\.\d{1,3})?`.
+fn valid_format_spec(spec: &str) -> bool {
+    let rest = spec.trim_start_matches(['#', '0', '+', '-', ' ']);
+    let (width, prec) = match rest.split_once('.') {
+        Some((w, p)) => (w, Some(p)),
+        None => (rest, None),
+    };
+    let digits =
+        |x: &str, min: usize| (min..=3).contains(&x.len()) && x.chars().all(|c| c.is_ascii_digit());
+    digits(width, 0) && prec.is_none_or(|p| digits(p, 1))
 }
 
 /// Cảnh báo (không chặn): trường dài nhưng không cắt theo byte.
@@ -313,8 +330,14 @@ const BLOCKED_LONG: &[&str] = &[
     "--print-traffic",
     "--dump-pages",
     "--verbose",
+    // In hoặc ghi info JSON: có thể chứa cookie, và làm hỏng việc đọc tiến độ
+    "--dump-json",
+    "--dump-single-json",
+    "--print-json",
+    "--print",
+    "--write-info-json",
 ];
-const BLOCKED_SHORT: [char; 9] = ['o', 'P', 'a', 'U', 'u', 'p', '2', 'n', 'v'];
+const BLOCKED_SHORT: [char; 12] = ['o', 'P', 'a', 'U', 'u', 'p', '2', 'n', 'v', 'j', 'J', 'O'];
 
 /// Tách chuỗi tham số thêm theo khoảng trắng, xét dấu nháy đơn và kép, rồi kiểm danh sách chặn.
 pub fn parse_extra_args(s: &str) -> Result<Vec<String>, String> {
@@ -637,6 +660,10 @@ mod tests {
             "Kênh %(x|..)s/x.%(ext)s",
             "%(title&a)s.%(ext)s",
             "%(title)r.%(ext)s",
+            "a%(x)99999999999s/b.%(ext)s",
+            "%(x)5-s.%(ext)s",
+            "%(x).s.%(ext)s",
+            "%(x)..5s.%(ext)s",
         ] {
             assert!(validate_template(bad).is_err(), "phải chặn: {bad:?}");
         }
@@ -650,6 +677,7 @@ mod tests {
             "đ|đá"
         );
         assert!(validate_template("[%(extractor_key)s]/%(id)s.%(ext)s").is_ok());
+        assert!(validate_template("%(playlist_index)03d - %(title)-20.120B.%(ext)s").is_ok());
         assert!(validate_template("Kênh %(uploader).40B/%(title).120B 100%%.%(ext)s").is_ok());
     }
 
@@ -744,6 +772,11 @@ mod tests {
             "--no-windows-filenames",
             "--print-traffic",
             "-v",
+            "-j",
+            "-J",
+            "-O title",
+            "--print filename",
+            "--write-info-json",
         ] {
             assert!(parse_extra_args(bad).is_err(), "phải chặn: {bad}");
         }
