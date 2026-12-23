@@ -91,7 +91,7 @@ Cài đặt lưu ở `settings.json` trong thư mục dữ liệu của app. Nú
 
 **Mẫu có sẵn:** Kênh - Tiêu đề [ID] (mặc định) · Kênh - Tiêu đề · Ngày - Tiêu đề · Chỉ ID. Dùng `/` trong mẫu để tạo thư mục con, ví dụ `[%(extractor_key)s]/%(title).120B.%(ext)s`. Mỗi thư mục con cần có chữ cố định ngoài token (ở đây là `[ ]`), để dữ liệu từ trang không biến thành `..`.
 
-Nên giữ phần cắt theo byte (`.NB`). Caption Facebook hay tiêu đề tiếng Việt rất dài. macOS và Windows chỉ cho tên file tối đa 255 byte, mà mỗi ký tự có dấu tốn 2–3 byte. Vượt giới hạn này sẽ bị lỗi `File name too long`. Mẫu tên phải kết thúc bằng `%(ext)s`, không có thư mục `..`, không bắt đầu bằng `/`, `\`, `~`, ổ đĩa (`C:`) hay tiền tố `loại:` (`infojson:`…), không chứa biến môi trường (`$HOME`, `%USERPROFILE%`). Dấu `%` chỉ dùng cho token `%(…)s` hoặc `%%`.
+Nên giữ phần cắt theo byte (`.NB`). Caption Facebook hay tiêu đề tiếng Việt rất dài. macOS và Windows chỉ cho tên file tối đa 255 byte, mà mỗi ký tự có dấu tốn 2–3 byte. Vượt giới hạn này sẽ bị lỗi `File name too long`. Mẫu tên phải kết thúc bằng `%(ext)s`, không có thư mục `..`, không bắt đầu bằng `/`, `\`, `~`, ổ đĩa (`C:`) hay tiền tố `loại:` (`infojson:`…), không chứa biến môi trường (`$HOME`, `%USERPROFILE%`). Dấu `%` chỉ dùng cho token hoặc `%%`. Token chỉ nhận dạng đơn giản `%(tên)s`, `%(tên)d`, `%(tên).NB`; không nhận giá trị mặc định `|`, thay thế `&`, định dạng ngày `>`.
 
 **Tham số bị chặn** trong ô tham số thêm, kể cả tên viết tắt (yt-dlp nhận `--exe` là `--exec`) và cờ ngắn ghép (`-xo`, `-4o`):
 
@@ -99,8 +99,8 @@ Nên giữ phần cắt theo byte (`.NB`). Caption Facebook hay tiêu đề ti�
 |---|---|
 | App tự quản lý | `-o`/`--output`, `-P`/`--paths`, `--ffmpeg-location`, `-U`/`--update`, `--update-to` |
 | Chạy lệnh hoặc code ngoài | `--exec`, `--netrc-cmd`, `--downloader`, `--downloader-args`, `--postprocessor-args`/`--ppa`, `--use-postprocessor`, `--plugin-dirs`, `--alias`, `--js-runtimes`, `--remote-components` |
-| Đọc ghi file ngoài thư mục tải | `-a`/`--batch-file`, `--config-locations`, `--load-info-json`, `--print-to-file`, `--enable-file-urls`, `--cache-dir`, `--netrc-location`, `--write-pages` |
-| Làm yếu bảo mật | `--no-check-certificates`, `--legacy-server-connect` |
+| Đọc ghi file ngoài thư mục tải | `--cookies`, `--download-archive`, `-a`/`--batch-file`, `--config-locations`, `--load-info-json`, `--print-to-file`, `--enable-file-urls`, `--cache-dir`, `--netrc-location`, `--write-pages` |
+| Làm yếu bảo mật hoặc lộ cookie ra log | `--no-check-certificates`, `--legacy-server-connect`, `--prefer-insecure`, `--no-windows-filenames`, `--compat-options`, `--output-na-placeholder`, `-v`/`--verbose`, `--print-traffic`, `--dump-pages` |
 | Thông tin đăng nhập (sẽ bị lưu dạng chữ thường) | `-u`/`--username`, `-p`/`--password`, `-2`/`--twofactor`, `-n`/`--netrc`, `--video-password`, `--ap-*`, `--add-headers`, `--client-certificate*`. Video cần đăng nhập: dùng `--cookies-from-browser` |
 
 ### Hàng đợi: cú pháp dán nhiều link

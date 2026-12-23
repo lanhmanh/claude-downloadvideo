@@ -208,19 +208,30 @@ fn template_literal(t: &str) -> Result<String, String> {
         let Some(close) = inner.find(')') else {
             return Err("Token thiếu dấu ) đóng.".into());
         };
-        if inner[..close].contains('%') {
-            return Err("Không dùng % bên trong token.".into());
+        // Chỉ nhận dạng token đơn giản: tên trường (chữ, số, _ . , : -), cờ, độ rộng, `.N`,
+        // rồi một ký tự định dạng s/d/B. Không nhận `|` (giá trị mặc định), `&`, `>` hay `[hlL]`
+        // vì yt-dlp ăn thêm ký tự sau đó và giá trị mặc định có thể là `..`.
+        let name = &inner[..close];
+        if name.is_empty()
+            || !name
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || "_.,:-".contains(c))
+        {
+            return Err(format!(
+                "Token %({name}) không hỗ trợ: chỉ dùng tên trường, ví dụ %(title)s."
+            ));
         }
         let tail = &inner[close + 1..];
-        let Some(conv) = tail.find(|c: char| c.is_ascii_alphabetic()) else {
-            return Err("Token thiếu ký tự định dạng, ví dụ %(title)s.".into());
-        };
-        if !tail[..conv]
-            .chars()
-            .all(|c| c.is_ascii_digit() || ".-+# ".contains(c))
-        {
-            return Err("Token có định dạng không hỗ trợ.".into());
+        let spec_len = tail
+            .find(|c: char| !(c.is_ascii_digit() || ".-+# ".contains(c)))
+            .unwrap_or(tail.len());
+        let conv = tail[spec_len..].chars().next();
+        if !matches!(conv, Some('s' | 'd' | 'B')) {
+            return Err(format!(
+                "Token %({name}) cần kết thúc bằng s, d hoặc B, ví dụ %({name})s hoặc %({name}).120B."
+            ));
         }
+        let conv = spec_len;
         out.push('\u{1}');
         rest = &tail[conv + 1..];
     }
@@ -240,7 +251,7 @@ pub fn template_warning(t: &str) -> Option<String> {
 
 /// Tùy chọn mà app tự quản lý hoặc có thể chạy lệnh, đọc ghi file ngoài ý muốn:
 /// không cho nhập ở ô tham số thêm. Gồm cả alias ẩn (đã thử với yt-dlp 2026.10.26).
-const BLOCKED_LONG: [&str; 45] = [
+const BLOCKED_LONG: &[&str] = &[
     // Chạy lệnh hoặc code ngoài
     "--exec",
     "--exec-before-download",
@@ -291,8 +302,19 @@ const BLOCKED_LONG: [&str; 45] = [
     "--client-certificate-key",
     "--client-certificate-password",
     "--netrc",
+    "--cookies",
+    // Ghi file tùy ý, làm lỏng việc làm sạch tên file, hoặc in cookie/header ra log
+    "--download-archive",
+    "--prefer-insecure",
+    "--prefer-unsecure",
+    "--output-na-placeholder",
+    "--no-windows-filenames",
+    "--compat-options",
+    "--print-traffic",
+    "--dump-pages",
+    "--verbose",
 ];
-const BLOCKED_SHORT: [char; 8] = ['o', 'P', 'a', 'U', 'u', 'p', '2', 'n'];
+const BLOCKED_SHORT: [char; 9] = ['o', 'P', 'a', 'U', 'u', 'p', '2', 'n', 'v'];
 
 /// Tách chuỗi tham số thêm theo khoảng trắng, xét dấu nháy đơn và kép, rồi kiểm danh sách chặn.
 pub fn parse_extra_args(s: &str) -> Result<Vec<String>, String> {
@@ -608,6 +630,13 @@ mod tests {
             " %(uploader)s /x.%(ext)s",
             "%(title>%Y)s.%(ext)s",
             "%(title.%(ext)s",
+            "%(x|..)Ls/%(x|..)Ls/x.%(ext)s",
+            "%(uploader)hs/x.%(ext)s",
+            "%(uploader)ls/%(title).120B.%(ext)s",
+            "a%(uploader)Ls/x.%(ext)s",
+            "Kênh %(x|..)s/x.%(ext)s",
+            "%(title&a)s.%(ext)s",
+            "%(title)r.%(ext)s",
         ] {
             assert!(validate_template(bad).is_err(), "phải chặn: {bad:?}");
         }
@@ -709,6 +738,12 @@ mod tests {
             "--password x",
             "--add-header Authorization:x",
             "--netrc",
+            "--cookies /tmp/c.txt",
+            "--download-archive /etc/x",
+            "--compat-options filename-sanitization",
+            "--no-windows-filenames",
+            "--print-traffic",
+            "-v",
         ] {
             assert!(parse_extra_args(bad).is_err(), "phải chặn: {bad}");
         }
