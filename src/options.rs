@@ -157,13 +157,75 @@ pub fn validate_template(t: &str) -> Result<(), String> {
             "Mẫu tên phải là đường dẫn tương đối, không bắt đầu bằng /, \\, ~ hoặc ổ đĩa.".into(),
         );
     }
-    if t.split(['/', '\\']).any(|part| part.trim() == "..") {
+    // yt-dlp mở rộng biến môi trường trong mẫu ($HOME, %USERPROFILE%) trước khi ghép với -P.
+    if t.contains('$') {
+        return Err("Mẫu tên không được chứa $ (biến môi trường).".into());
+    }
+    // `-o` nhận dạng `TYPES:TEMPLATE` (infojson:, subtitle:…) cho file phụ.
+    let head = t.split(['/', '\\', '%']).next().unwrap_or_default();
+    if head.contains(':') {
+        return Err("Mẫu tên không được có tiền tố dạng \"loại:\".".into());
+    }
+    let literal = template_literal(t)?;
+    let parts: Vec<&str> = literal.split(['/', '\\']).collect();
+    if parts.iter().any(|p| p.trim() == "..") {
         return Err("Mẫu tên không được chứa thư mục \"..\".".into());
+    }
+    // Thư mục con chỉ gồm token có thể thành ".." nếu trang trả giá trị đó.
+    if parts[..parts.len() - 1].iter().any(|p| {
+        !p.chars()
+            .any(|c| c != '.' && c != '\u{1}' && !c.is_whitespace())
+    }) {
+        return Err(
+            "Mỗi thư mục con trong mẫu cần có chữ cố định ngoài token, ví dụ [%(uploader)s]/…"
+                .into(),
+        );
     }
     if !t.ends_with("%(ext)s") {
         return Err("Mẫu tên phải kết thúc bằng %(ext)s.".into());
     }
     Ok(())
+}
+
+/// Phần chữ cố định của mẫu: mỗi token `%(…)x` thành ký tự giữ chỗ `\u{1}`, `%%` thành `%`.
+/// `%` lẻ (ví dụ `%USERPROFILE%`) hoặc `%` bên trong token bị từ chối.
+fn template_literal(t: &str) -> Result<String, String> {
+    let mut out = String::new();
+    let mut rest = t;
+    while let Some(pos) = rest.find('%') {
+        out.push_str(&rest[..pos]);
+        let after = &rest[pos + 1..];
+        if let Some(r) = after.strip_prefix('%') {
+            out.push('%');
+            rest = r;
+            continue;
+        }
+        let Some(inner) = after.strip_prefix('(') else {
+            return Err(
+                "Dấu % chỉ dùng cho token %(…)s hoặc %% (biến môi trường không được phép).".into(),
+            );
+        };
+        let Some(close) = inner.find(')') else {
+            return Err("Token thiếu dấu ) đóng.".into());
+        };
+        if inner[..close].contains('%') {
+            return Err("Không dùng % bên trong token.".into());
+        }
+        let tail = &inner[close + 1..];
+        let Some(conv) = tail.find(|c: char| c.is_ascii_alphabetic()) else {
+            return Err("Token thiếu ký tự định dạng, ví dụ %(title)s.".into());
+        };
+        if !tail[..conv]
+            .chars()
+            .all(|c| c.is_ascii_digit() || ".-+# ".contains(c))
+        {
+            return Err("Token có định dạng không hỗ trợ.".into());
+        }
+        out.push('\u{1}');
+        rest = &tail[conv + 1..];
+    }
+    out.push_str(rest);
+    Ok(out)
 }
 
 /// Cảnh báo (không chặn): trường dài nhưng không cắt theo byte.
@@ -178,7 +240,8 @@ pub fn template_warning(t: &str) -> Option<String> {
 
 /// Tùy chọn mà app tự quản lý hoặc có thể chạy lệnh, đọc ghi file ngoài ý muốn:
 /// không cho nhập ở ô tham số thêm. Gồm cả alias ẩn (đã thử với yt-dlp 2026.10.26).
-const BLOCKED_LONG: [&str; 22] = [
+const BLOCKED_LONG: [&str; 45] = [
+    // Chạy lệnh hoặc code ngoài
     "--exec",
     "--exec-before-download",
     "--netrc-cmd",
@@ -186,23 +249,50 @@ const BLOCKED_LONG: [&str; 22] = [
     "--external-downloader",
     "--downloader-args",
     "--external-downloader-args",
+    "--postprocessor-args",
+    "--ppa",
     "--plugin-dirs",
     "--use-postprocessor",
     "--alias",
+    "--js-runtimes",
+    "--remote-components",
+    // Đọc ghi file ngoài thư mục tải
     "--config-location",
     "--config-locations",
     "--batch-file",
     "--load-info-json",
     "--load-info",
     "--print-to-file",
+    "--enable-file-urls",
+    "--cache-dir",
+    "--netrc-location",
+    "--write-pages",
+    "--load-pages",
+    // App tự quản lý
     "--output",
     "--paths",
     "--ffmpeg-location",
     "--avconv-location",
     "--update",
     "--update-to",
+    // Làm yếu bảo mật
+    "--no-check-certificates",
+    "--legacy-server-connect",
+    // Thông tin đăng nhập: không lưu dạng chữ thường trong settings.json
+    "--username",
+    "--password",
+    "--video-password",
+    "--twofactor",
+    "--ap-username",
+    "--ap-password",
+    "--ap-mso",
+    "--add-headers",
+    "--client-certificate",
+    "--client-certificate-key",
+    "--client-certificate-password",
+    "--netrc",
 ];
-const BLOCKED_SHORT: [char; 4] = ['o', 'P', 'a', 'U'];
+const BLOCKED_SHORT: [char; 8] = ['o', 'P', 'a', 'U', 'u', 'p', '2', 'n'];
 
 /// Tách chuỗi tham số thêm theo khoảng trắng, xét dấu nháy đơn và kép, rồi kiểm danh sách chặn.
 pub fn parse_extra_args(s: &str) -> Result<Vec<String>, String> {
@@ -218,14 +308,12 @@ pub fn parse_extra_args(s: &str) -> Result<Vec<String>, String> {
                 ));
             }
         } else if let Some(short) = a.strip_prefix('-')
-            && short
-                .chars()
-                .next()
-                .is_some_and(|c| c.is_ascii_alphabetic())
+            && !short.is_empty()
             && let Some(c) = short.chars().find(|c| BLOCKED_SHORT.contains(c))
         {
+            // Cụm cờ ngắn (-xo, -4o): quét mọi ký tự, chặn thừa một chút cũng được.
             return Err(format!(
-                "Không cho phép -{c}: app tự quản lý thư mục, mẫu tên và cập nhật."
+                "Không cho phép -{c}: app tự quản lý thư mục, mẫu tên, cập nhật; không lưu thông tin đăng nhập."
             ));
         }
     }
@@ -511,6 +599,15 @@ mod tests {
             "~/x/%(id)s.%(ext)s",
             "%(id)s",
             "a\n%(id)s.%(ext)s",
+            "$HOME/x.%(ext)s",
+            "${TMPDIR}x.%(ext)s",
+            "%USERPROFILE%\\x.%(ext)s",
+            "infojson:/abs/%(id)s.%(ext)s",
+            "subtitle:x.%(ext)s",
+            "%(uploader)s/%(title).120B.%(ext)s",
+            " %(uploader)s /x.%(ext)s",
+            "%(title>%Y)s.%(ext)s",
+            "%(title.%(ext)s",
         ] {
             assert!(validate_template(bad).is_err(), "phải chặn: {bad:?}");
         }
@@ -518,12 +615,13 @@ mod tests {
 
     #[test]
     fn test_US04_accept_relative_subfolder_and_dots_in_name() {
-        assert!(validate_template("%(uploader)s/%(title).100B...%(ext)s").is_ok());
+        assert!(validate_template("Kênh %(uploader)s/%(title).100B...%(ext)s").is_ok());
         assert_eq!(
             render_template("%(t).2B|%(t).2s", &|_| Some("đá".into())),
             "đ|đá"
         );
-        assert!(validate_template("%(extractor_key)s/%(id)s.%(ext)s").is_ok());
+        assert!(validate_template("[%(extractor_key)s]/%(id)s.%(ext)s").is_ok());
+        assert!(validate_template("Kênh %(uploader).40B/%(title).120B 100%%.%(ext)s").is_ok());
     }
 
     #[test]
@@ -599,6 +697,18 @@ mod tests {
             "--print-to-file a b",
             "--config-location x",
             "-N 4 -- extra",
+            "-4o /abs/%(id)s.%(ext)s",
+            "-6P /tmp",
+            "-4U",
+            "--js-runtimes node:/bin/sh",
+            "--remote-components ejs:github",
+            "--ppa ffmpeg:-y",
+            "--enable-file-urls",
+            "--no-check-cert",
+            "-u me -p secret",
+            "--password x",
+            "--add-header Authorization:x",
+            "--netrc",
         ] {
             assert!(parse_extra_args(bad).is_err(), "phải chặn: {bad}");
         }
