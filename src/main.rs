@@ -32,3 +32,20 @@ fn main() -> eframe::Result {
         }),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    /// eframe tắt default-features: thiếu `clipboard` thì không dán được link (lỗi 2026-12-23),
+    /// thiếu `links` thì không mở được link.
+    #[test]
+    fn test_scaffold_eframe_keeps_clipboard_and_links() {
+        let manifest = include_str!("../Cargo.toml");
+        let line = manifest
+            .lines()
+            .find(|l| l.starts_with("eframe"))
+            .expect("eframe trong Cargo.toml");
+        for f in ["\"clipboard\"", "\"links\""] {
+            assert!(line.contains(f), "eframe thiếu feature {f}");
+        }
+    }
+}
