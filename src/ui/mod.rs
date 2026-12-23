@@ -1,6 +1,7 @@
 //! Các tab giao diện.
 
 pub mod core;
+pub mod download;
 pub mod settings;
 
 pub fn placeholder(ui: &mut egui::Ui, title: &str) {

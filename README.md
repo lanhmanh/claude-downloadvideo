@@ -8,7 +8,7 @@ App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải 
 |---|---|---|
 | Core | Tự tải, kiểm tra và cập nhật yt-dlp, ffmpeg | Có (v0.2.0) |
 | Tùy chọn đầu ra | Thư mục, Video / MP3 / Cả hai, chất lượng, mẫu tên file | Có (v0.3.0), dùng khi có Hàng đợi |
-| Phân tích link | Xem thông tin, định dạng; dò link video thật trong trang | Chưa có |
+| Phân tích link | Xem thông tin, định dạng; dò link video thật trong trang | Có (v0.4.0); nút Thêm vào hàng đợi bật khi có Hàng đợi |
 | Hàng đợi | Dán nhiều link, mỗi link một tùy chọn, tải lần lượt | Chưa có |
 | Help | Hướng dẫn ngay trong app | Chưa có |
 
@@ -116,9 +116,20 @@ https://vimeo.com/000000000 | both 1080
 
 Dòng sai cú pháp được báo kèm số dòng, các dòng đúng vẫn được thêm. Mỗi lần chỉ tải một mục. Đóng app rồi mở lại vẫn còn các mục chưa tải.
 
+### Tab Tải: phân tích link
+| Thao tác | Kết quả |
+|---|---|
+| Dán link → **Phân tích** (hoặc Enter) | Nguồn, tiêu đề, kênh, thời lượng, trạng thái live; mục **Định dạng** liệt kê ID, đuôi, độ phân giải, codec, dung lượng (`~` là ước tính) |
+| Link playlist | Số video và danh sách tiêu đề, thời lượng |
+| Link không phải http/https | Báo lỗi ngay, không chạy yt-dlp |
+| Lỗi khác (riêng tư, cần đăng nhập, bị chặn vùng) | Dòng lỗi của yt-dlp; thử cập nhật core hoặc thêm `--cookies-from-browser chrome` ở tab Cài đặt |
+
+Khi phân tích, app chạy `yt-dlp --ignore-config -J --flat-playlist` kèm tham số thêm ở tab Cài đặt, tối đa 180 giây. File config riêng của yt-dlp trên máy không được dùng.
+
 ### Trang hỗ trợ và cách dò link video
-- yt-dlp hỗ trợ hơn 1.000 trang. Danh sách đầy đủ có ở tab **Tải** → "Trang hỗ trợ".
-- Gặp `Unsupported URL`, trước tiên cập nhật core, rồi bấm **Dò link trong trang**. App tải HTML của trang và tìm link `.m3u8`, `.mpd`, `.mp4`, `og:video`, thẻ `<video>` / `<source>`. Bạn chọn một link và app tải kèm referer của trang gốc.
+- yt-dlp hỗ trợ hơn 1.000 trang. Tab **Tải** → **Trang hỗ trợ** có bảng 10 trang phổ biến kèm ghi chú (cần cookie, live…), và nút **Xem danh sách đầy đủ của yt-dlp** có ô tìm.
+- Gặp `Unsupported URL`: trước tiên cập nhật core, rồi bấm **Dò link trong trang**. App tải HTML của trang (tối đa 5 MB) và tìm link `.m3u8`, `.mpd`, `.mp4`, `.webm`, `og:video`, thẻ `<video>` / `<source>`, kể cả link viết dạng `https:\/\/` trong JSON. Mỗi link ghi cách tìm thấy, có nút **Sao chép**. Dán link `.m3u8`/`.mp4` đó vào ô phân tích để xem định dạng. Khi tải từ hàng đợi, app gửi kèm referer là trang gốc.
+- Bộ dò chỉ đọc HTML tĩnh: link do JavaScript tạo sau khi trang tải xong thì không thấy, dùng cách dò tay bên dưới.
 - Dò tay bằng trình duyệt: mở DevTools (F12) → tab Network → lọc `m3u8` hoặc `mpd` → phát video → copy URL → dán vào app.
 - Video có DRM (Netflix, nhiều trang phim bản quyền) thì không tải được.
 

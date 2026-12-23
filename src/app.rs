@@ -36,6 +36,7 @@ pub struct DvApp {
     pub tab: Tab,
     core: ui::core::CoreUi,
     settings: ui::settings::SettingsUi,
+    download: ui::download::DownloadUi,
 }
 
 impl DvApp {
@@ -45,6 +46,7 @@ impl DvApp {
             tab: Tab::default(),
             core: ui::core::CoreUi::new(data.clone()),
             settings: ui::settings::SettingsUi::new(data),
+            download: ui::download::DownloadUi::new(),
         }
     }
 }
@@ -61,7 +63,14 @@ impl eframe::App for DvApp {
             self.core.banner(ui);
         });
         egui::CentralPanel::default().show(ui, |ui| match self.tab {
-            Tab::Download => ui::placeholder(ui, "Phân tích link và tải (F-03)"),
+            Tab::Download => {
+                let ytdlp = self
+                    .core
+                    .snapshot
+                    .as_ref()
+                    .and_then(|s| s.ytdlp.path.clone());
+                self.download.show(ui, ytdlp, self.settings.saved());
+            }
             Tab::Queue => ui::placeholder(ui, "Hàng đợi tải (F-04)"),
             Tab::Core => self.core.show(ui),
             Tab::Settings => self.settings.show(ui),

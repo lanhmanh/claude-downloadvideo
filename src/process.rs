@@ -23,7 +23,6 @@ where
 }
 
 /// Dừng tiến trình và các tiến trình con của nó.
-#[allow(dead_code)] // dùng từ F-04
 pub fn kill_tree(child: &mut Child) {
     #[cfg(windows)]
     {

@@ -29,7 +29,6 @@ impl SettingsUi {
     }
 
     /// Cài đặt đã lưu, dùng làm mặc định khi tải (F-03, F-04).
-    #[allow(dead_code)] // dùng từ F-03
     pub fn saved(&self) -> &Settings {
         &self.saved
     }
