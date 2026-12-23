@@ -25,7 +25,6 @@ pub fn bin_dir(data: &Path) -> PathBuf {
 }
 
 /// Thư mục đầu ra mặc định: `~/Downloads`; không có thì thư mục home (SPEC §6 #1).
-#[allow(dead_code)] // dùng từ F-02
 pub fn default_output_dir() -> PathBuf {
     let user = directories::UserDirs::new();
     let downloads = user

@@ -35,13 +35,16 @@ impl Tab {
 pub struct DvApp {
     pub tab: Tab,
     core: ui::core::CoreUi,
+    settings: ui::settings::SettingsUi,
 }
 
 impl DvApp {
     pub fn new() -> Self {
+        let data = crate::paths::data_dir();
         Self {
             tab: Tab::default(),
-            core: ui::core::CoreUi::new(crate::paths::data_dir()),
+            core: ui::core::CoreUi::new(data.clone()),
+            settings: ui::settings::SettingsUi::new(data),
         }
     }
 }
@@ -61,7 +64,7 @@ impl eframe::App for DvApp {
             Tab::Download => ui::placeholder(ui, "Phân tích link và tải (F-03)"),
             Tab::Queue => ui::placeholder(ui, "Hàng đợi tải (F-04)"),
             Tab::Core => self.core.show(ui),
-            Tab::Settings => ui::placeholder(ui, "Tùy chọn đầu ra (F-02)"),
+            Tab::Settings => self.settings.show(ui),
             Tab::Help => ui::placeholder(ui, "Hướng dẫn sử dụng (F-05)"),
         });
     }

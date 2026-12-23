@@ -3,6 +3,16 @@
 Định dạng theo [Keep a Changelog](https://keepachangelog.com/vi/1.1.0/), version theo SemVer.
 
 ## [Unreleased]
+### Added (v0.3.0 — F-02 Tùy chọn đầu ra)
+- Tab Cài đặt: thư mục lưu (hộp thoại chọn thư mục), kiểu Video / MP3 / Cả hai, chất lượng video và mp4/mkv, bitrate mp3, mẫu tên file có preset, bảng token và xem trước tên, tham số yt-dlp thêm, xem trước lệnh yt-dlp.
+- Lưu cài đặt vào `settings.json` (ghi file tạm rồi đổi tên); file hỏng hoặc giá trị không hợp lệ thì dùng mặc định cho mục đó.
+- Kiểm mẫu tên: phải kết thúc bằng `%(ext)s`, không có `..`, không là đường dẫn tuyệt đối; cảnh báo token dài không cắt theo byte.
+- Chặn tham số yt-dlp nguy hiểm, do app quản lý hoặc chứa thông tin đăng nhập, kể cả tên viết tắt, alias ẩn và cờ ngắn ghép.
+- Mẫu tên chặn biến môi trường, tiền tố `loại:` và thư mục con chỉ gồm token.
+### Changed
+- "Cả hai" chạy yt-dlp hai lần (video, rồi mp3) thay vì `-x -k`, vì `-k` để lại file trung gian `.fNNN.*`.
+- Thêm thư viện `rfd` 0.18 (MIT) cho hộp thoại chọn thư mục.
+
 ### Added (v0.2.0 — F-01 Quản lý core)
 - Tab Core: tải yt-dlp và ffmpeg/ffprobe chính thức, kiểm SHA256 trước khi cài, ghi file tạm rồi thay bản cũ; sai checksum thì hủy và giữ bản cũ.
 - Dùng ffmpeg có sẵn trên máy (PATH, Homebrew, MacPorts).

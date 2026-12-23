@@ -7,7 +7,7 @@ App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải 
 | Tính năng | Mô tả | Trạng thái |
 |---|---|---|
 | Core | Tự tải, kiểm tra và cập nhật yt-dlp, ffmpeg | Có (v0.2.0) |
-| Tùy chọn đầu ra | Thư mục, Video / MP3 / Cả hai, chất lượng, mẫu tên file | Chưa có |
+| Tùy chọn đầu ra | Thư mục, Video / MP3 / Cả hai, chất lượng, mẫu tên file | Có (v0.3.0), dùng khi có Hàng đợi |
 | Phân tích link | Xem thông tin, định dạng; dò link video thật trong trang | Chưa có |
 | Hàng đợi | Dán nhiều link, mỗi link một tùy chọn, tải lần lượt | Chưa có |
 | Help | Hướng dẫn ngay trong app | Chưa có |
@@ -49,7 +49,7 @@ flowchart LR
 | # | Bước | Thao tác | Kết quả |
 |---|---|---|---|
 | 1 | Tải core | Banner đỏ hoặc tab **Core** → **Tải core**. Lần sau: banner vàng **Có bản mới** → **Cập nhật** | Tab Core hiện phiên bản, nguồn, bản mới nhất, đường dẫn |
-| 2 | Tùy chọn | Tab **Cài đặt**: thư mục, kiểu đầu ra, chất lượng, mẫu tên | Dòng "Xem trước tên file" cập nhật ngay |
+| 2 | Tùy chọn | Tab **Cài đặt**: thư mục, kiểu đầu ra, chất lượng, mẫu tên → **Lưu** | Dòng "Xem trước" cập nhật ngay; mở lại app vẫn giữ cài đặt |
 | 3 | Phân tích | Tab **Tải** → dán link → **Phân tích** | Thấy nguồn, tiêu đề, thời lượng, các định dạng |
 | 4 | Tải | **Thêm vào hàng đợi** → tab **Hàng đợi** → **Bắt đầu** | Từng mục chạy lần lượt, có %, tốc độ, thời gian còn lại |
 
@@ -67,13 +67,13 @@ Nguồn tải: yt-dlp từ GitHub Releases chính thức (`SHA2-256SUMS`). ffmpe
 ### Tùy chọn đầu ra
 | Tùy chọn | Giá trị | Mặc định |
 |---|---|---|
-| Thư mục | Thư mục bất kỳ | `~/Downloads` (không có thì dùng thư mục home) |
-| Kiểu | Video · MP3 · Cả hai (một file video và một file mp3) | Video |
+| Thư mục | **Chọn…** hoặc gõ đường dẫn đầy đủ; chưa có thì yt-dlp tự tạo | `~/Downloads` (không có thì dùng thư mục home) |
+| Kiểu | Video · MP3 · Cả hai (một file video và một file mp3 cùng tên; app tải video trước rồi tải riêng phần tiếng) | Video |
 | Chất lượng video | Tốt nhất · 2160p · 1440p · 1080p · 720p · 480p · 360p | Tốt nhất |
 | Định dạng video | mp4 · mkv | mp4 |
 | Bitrate mp3 | 320 · 192 · 128 kbps | 192 |
 | Mẫu tên file | Token của yt-dlp, xem bảng dưới | `%(uploader).40B - %(title).120B [%(id)s].%(ext)s` |
-| Tham số yt-dlp thêm | Ví dụ `--cookies-from-browser chrome`, `--live-from-start`, `-S vcodec:h264` | trống |
+| Tham số yt-dlp thêm | Ví dụ `--cookies-from-browser chrome`, `--live-from-start`, `-S vcodec:h264`. Giá trị có khoảng trắng đặt trong nháy | trống |
 
 **Mẫu tên file:**
 
@@ -87,7 +87,21 @@ Nguồn tải: yt-dlp từ GitHub Releases chính thức (`SHA2-256SUMS`). ffmpe
 | `%(ext)s` | Đuôi file, bắt buộc có |
 | `.120B` sau tên token | Cắt còn tối đa 120 byte, ví dụ `%(title).120B` |
 
-Nên giữ phần cắt theo byte (`.NB`). Caption Facebook hay tiêu đề tiếng Việt rất dài. macOS và Windows chỉ cho tên file tối đa 255 byte, mà mỗi ký tự có dấu tốn 2–3 byte. Vượt giới hạn này sẽ bị lỗi `File name too long`. Mẫu tên không được chứa `..` và không được là đường dẫn tuyệt đối.
+Cài đặt lưu ở `settings.json` trong thư mục dữ liệu của app. Nút **Lưu** chỉ bật khi có thay đổi hợp lệ; **Hoàn tác** về bản đã lưu; **Khôi phục mặc định** điền lại giá trị mặc định. Mục **Tham số yt-dlp sẽ dùng** cho xem lệnh thật.
+
+**Mẫu có sẵn:** Kênh - Tiêu đề [ID] (mặc định) · Kênh - Tiêu đề · Ngày - Tiêu đề · Chỉ ID. Dùng `/` trong mẫu để tạo thư mục con, ví dụ `[%(extractor_key)s]/%(title).120B.%(ext)s`. Mỗi thư mục con cần có chữ cố định ngoài token (ở đây là `[ ]`), để dữ liệu từ trang không biến thành `..`.
+
+Nên giữ phần cắt theo byte (`.NB`). Caption Facebook hay tiêu đề tiếng Việt rất dài. macOS và Windows chỉ cho tên file tối đa 255 byte, mà mỗi ký tự có dấu tốn 2–3 byte. Vượt giới hạn này sẽ bị lỗi `File name too long`. Mẫu tên phải kết thúc bằng `%(ext)s`, không có thư mục `..`, không bắt đầu bằng `/`, `\`, `~`, ổ đĩa (`C:`) hay tiền tố `loại:` (`infojson:`…), không chứa biến môi trường (`$HOME`, `%USERPROFILE%`). Dấu `%` chỉ dùng cho token hoặc `%%`. Token chỉ nhận dạng đơn giản `%(tên)s`, `%(tên)d`, `%(tên).NB`; không nhận giá trị mặc định `|`, thay thế `&`, định dạng ngày `>`.
+
+**Tham số bị chặn** trong ô tham số thêm, kể cả tên viết tắt (yt-dlp nhận `--exe` là `--exec`) và cờ ngắn ghép (`-xo`, `-4o`):
+
+| Nhóm | Tùy chọn |
+|---|---|
+| App tự quản lý | `-o`/`--output`, `-P`/`--paths`, `--ffmpeg-location`, `--avconv-location`, `-U`/`--update`, `--update-to` |
+| Chạy lệnh hoặc code ngoài | `--exec`, `--netrc-cmd`, `--downloader`, `--downloader-args`, `--postprocessor-args`/`--ppa`, `--use-postprocessor`, `--plugin-dirs`, `--alias`, `--js-runtimes`, `--remote-components` |
+| Đọc ghi file ngoài thư mục tải | `--cookies`, `--download-archive`, `-a`/`--batch-file`, `--config-locations`, `--load-info-json`, `--print-to-file`, `--enable-file-urls`, `--cache-dir`, `--netrc-location`, `--write-pages`, `--load-pages` |
+| Làm yếu bảo mật hoặc lộ cookie ra log | `--no-check-certificates`, `--legacy-server-connect`, `--prefer-insecure`, `--no-windows-filenames`, `--compat-options`, `--output-na-placeholder`, `-v`/`--verbose`, `--print-traffic`, `--dump-pages`, `-j`/`--dump-json`, `-J`/`--dump-single-json`, `-O`/`--print`, `--print-json`, `--write-info-json` (info JSON có thể chứa cookie khi dùng `--cookies-from-browser`) |
+| Thông tin đăng nhập (sẽ bị lưu dạng chữ thường) | `-u`/`--username`, `-p`/`--password`, `-2`/`--twofactor`, `-n`/`--netrc`, `--video-password`, `--ap-*`, `--add-headers`, `--client-certificate*`. Video cần đăng nhập: dùng `--cookies-from-browser` |
 
 ### Hàng đợi: cú pháp dán nhiều link
 Mỗi dòng một link. Muốn tùy chọn riêng cho link nào thì thêm sau dấu `|`:
