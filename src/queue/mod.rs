@@ -493,6 +493,26 @@ mod tests {
     }
 
     #[test]
+    fn test_US08_add_keeps_given_options_and_referer() {
+        let mut q = Queue::default();
+        let o = OutputOptions {
+            kind: OutputKind::Audio,
+            audio_kbps: 320,
+            ..defaults()
+        };
+        q.add(
+            "https://x.example.com/v".into(),
+            "T".into(),
+            o,
+            Some("https://x.example.com/page".into()),
+        );
+        let it = &q.items[0];
+        assert_eq!(it.options, o);
+        assert_eq!(it.referer.as_deref(), Some("https://x.example.com/page"));
+        assert_eq!(it.status, Status::Waiting);
+    }
+
+    #[test]
     fn test_US08_options_label() {
         let o = OutputOptions {
             kind: OutputKind::Both,
