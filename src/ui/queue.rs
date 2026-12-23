@@ -181,16 +181,15 @@ impl QueueUi {
     }
 
     pub fn show(&mut self, ui: &mut egui::Ui, rc: &RunCtx) {
-        ui.heading("Hàng đợi");
-        self.input_box(ui, rc.settings);
-        ui.separator();
-        self.controls(ui, rc);
-        ui.add_space(6.0);
+        use crate::ui::layout;
+        layout::title(ui, "Hàng đợi");
+        layout::section(ui, "Thêm link", |ui| self.input_box(ui, rc.settings));
+        layout::section(ui, "", |ui| self.controls(ui, rc));
         egui::ScrollArea::vertical().show(ui, |ui| self.items(ui));
     }
 
     fn input_box(&mut self, ui: &mut egui::Ui, settings: &Settings) {
-        ui.label("Dán danh sách, mỗi dòng một link. Thêm tùy chọn riêng sau dấu |, ví dụ: URL | video 720, URL | mp3 192, URL | both 1080. Dòng bắt đầu bằng # được bỏ qua.");
+        ui.weak("Dán danh sách, mỗi dòng một link. Thêm tùy chọn riêng sau dấu |, ví dụ: URL | video 720, URL | mp3 192, URL | both 1080. Dòng bắt đầu bằng # được bỏ qua.");
         ui.add(
             egui::TextEdit::multiline(&mut self.input)
                 .font(egui::TextStyle::Monospace)
@@ -285,82 +284,93 @@ impl QueueUi {
         let mut remove = None;
         let mut toggle_log = None;
         for item in &self.queue.items {
-            ui.group(|ui| {
-                ui.horizontal(|ui| {
-                    let color = match item.status {
-                        Status::Done => GREEN,
-                        Status::Failed => RED,
-                        Status::Running => AMBER,
-                        _ => ui.visuals().text_color(),
-                    };
-                    ui.colored_label(color, item.status.label());
-                    ui.label(if item.title.is_empty() {
-                        &item.url
-                    } else {
-                        &item.title
-                    });
-                });
-                ui.horizontal(|ui| {
-                    ui.weak(queue::options_label(&item.options));
-                    if let Some(r) = &item.referer {
-                        ui.weak(format!(
-                            "referer: {}",
-                            url::Url::parse(r)
-                                .ok()
-                                .and_then(|u| u.host_str().map(String::from))
-                                .unwrap_or_default()
-                        ));
-                    }
-                    if !item.title.is_empty() {
-                        ui.weak(&item.url);
-                    }
-                });
-                if item.status == Status::Running
-                    && let Some(l) = self.live.get(&item.id)
-                {
-                    ui.add(egui::ProgressBar::new(l.fraction).show_percentage());
-                    ui.weak(format!("Tốc độ {} · Còn {}", l.speed, l.eta));
-                }
-                if let Some(e) = &item.error {
-                    ui.colored_label(RED, e);
-                }
-                ui.horizontal(|ui| {
-                    if item.status == Status::Running {
-                        if ui.button("Hủy").clicked()
-                            && let Some((_, c)) = &self.current
-                        {
-                            c.store(true, Ordering::Relaxed);
-                        }
-                    } else {
-                        if matches!(item.status, Status::Failed | Status::Canceled)
-                            && ui.button("Thử lại").clicked()
-                        {
-                            retry = Some(item.id);
-                        }
-                        if ui.button("Xóa").clicked() {
-                            remove = Some(item.id);
-                        }
-                    }
-                    if self.live.get(&item.id).is_some_and(|l| !l.log.is_empty())
-                        && ui.button("Log").clicked()
-                    {
-                        toggle_log = Some(item.id);
-                    }
-                });
-                if self.show_log == Some(item.id)
-                    && let Some(l) = self.live.get(&item.id)
-                {
-                    egui::ScrollArea::vertical()
-                        .id_salt(("log", item.id))
-                        .max_height(160.0)
-                        .stick_to_bottom(true)
-                        .show(ui, |ui| {
-                            for line in &l.log {
-                                ui.monospace(line);
-                            }
+            egui::Frame::group(ui.style())
+                .inner_margin(egui::Margin::same(10))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        let color = match item.status {
+                            Status::Done => GREEN,
+                            Status::Failed => RED,
+                            Status::Running => AMBER,
+                            _ => ui.visuals().text_color(),
+                        };
+                        ui.add_sized(
+                            [72.0, 20.0],
+                            egui::Label::new(
+                                egui::RichText::new(item.status.label())
+                                    .color(color)
+                                    .strong(),
+                            ),
+                        );
+                        ui.label(if item.title.is_empty() {
+                            &item.url
+                        } else {
+                            &item.title
                         });
-                }
-            });
+                    });
+                    ui.horizontal(|ui| {
+                        ui.weak(queue::options_label(&item.options));
+                        if let Some(r) = &item.referer {
+                            ui.weak(format!(
+                                "referer: {}",
+                                url::Url::parse(r)
+                                    .ok()
+                                    .and_then(|u| u.host_str().map(String::from))
+                                    .unwrap_or_default()
+                            ));
+                        }
+                        if !item.title.is_empty() {
+                            ui.weak(&item.url);
+                        }
+                    });
+                    if item.status == Status::Running
+                        && let Some(l) = self.live.get(&item.id)
+                    {
+                        ui.add(egui::ProgressBar::new(l.fraction).show_percentage());
+                        ui.weak(format!("Tốc độ {} · Còn {}", l.speed, l.eta));
+                    }
+                    if let Some(e) = &item.error {
+                        ui.colored_label(RED, e);
+                    }
+                    ui.horizontal(|ui| {
+                        if item.status == Status::Running {
+                            if ui.button("Hủy").clicked()
+                                && let Some((_, c)) = &self.current
+                            {
+                                c.store(true, Ordering::Relaxed);
+                            }
+                        } else {
+                            if matches!(item.status, Status::Failed | Status::Canceled)
+                                && ui.button("Thử lại").clicked()
+                            {
+                                retry = Some(item.id);
+                            }
+                            if ui.button("Xóa").clicked() {
+                                remove = Some(item.id);
+                            }
+                        }
+                        if self.live.get(&item.id).is_some_and(|l| !l.log.is_empty())
+                            && ui.button("Log").clicked()
+                        {
+                            toggle_log = Some(item.id);
+                        }
+                    });
+                    if self.show_log == Some(item.id)
+                        && let Some(l) = self.live.get(&item.id)
+                    {
+                        egui::ScrollArea::vertical()
+                            .id_salt(("log", item.id))
+                            .max_height(160.0)
+                            .stick_to_bottom(true)
+                            .show(ui, |ui| {
+                                for line in &l.log {
+                                    ui.monospace(line);
+                                }
+                            });
+                    }
+                });
+            ui.add_space(4.0);
         }
         if let Some(id) = retry {
             self.queue.retry(id);

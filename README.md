@@ -2,7 +2,7 @@
 
 App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải video và mp3 từ link YouTube, Facebook, Dailymotion, TikTok và hơn 1.000 trang khác. Bên dưới app dùng [yt-dlp](https://github.com/yt-dlp/yt-dlp) và ffmpeg. App tự tải hai công cụ này, kiểm tra checksum, báo khi có bản mới và cập nhật bằng một nút bấm.
 
-> Trạng thái: **v0.2.0, đang phát triển.** Đã có cửa sổ 5 tab và phần quản lý core. Các tính năng còn lại được thêm dần theo từng bản.
+> Trạng thái: **v0.6.0, bản đầu tiên đủ tính năng, chưa phát hành bản build sẵn.** Build từ source theo mục Cài đặt. Đã chạy thử trên macOS Intel; Windows và macOS Apple Silicon chưa thử trên máy thật.
 
 | Tính năng | Mô tả | Trạng thái |
 |---|---|---|
@@ -10,7 +10,7 @@ App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải 
 | Tùy chọn đầu ra | Thư mục, Video / MP3 / Cả hai, chất lượng, mẫu tên file | Có (v0.3.0) |
 | Phân tích link | Xem thông tin, định dạng; dò link video thật trong trang | Có (v0.4.0) |
 | Hàng đợi | Dán nhiều link, mỗi link một tùy chọn, tải lần lượt | Có (v0.5.0) |
-| Help | Hướng dẫn ngay trong app | Chưa có |
+| Help | Hướng dẫn ngay trong app | Có (v0.6.0) |
 
 <a id="install"></a>
 ## Cài đặt
@@ -40,6 +40,8 @@ App desktop cho macOS và Windows, viết bằng Rust (egui), dùng để tải 
 
 <a id="usage"></a>
 ## Sử dụng
+
+Phần từ đây tới hết "Lỗi thường gặp" cũng hiển thị trong tab **Help** của app.
 
 ```mermaid
 flowchart LR
@@ -129,7 +131,7 @@ Dòng sai cú pháp được báo "Dòng N: …", các dòng đúng vẫn đư�
 | Thao tác | Kết quả |
 |---|---|
 | Dán danh sách → **Thêm vào hàng đợi** | Các mục ở trạng thái **Chờ**, kèm nhãn tùy chọn |
-| Tab Tải → **Thêm vào hàng đợi** / **Thêm tất cả** / link dò được | Mục mới dùng tùy chọn mặc định, app chuyển sang tab Hàng đợi; link dò được gửi kèm `--referer` là trang gốc |
+| Tab Tải → **Thêm vào hàng đợi** / **Thêm tất cả** / link dò được | Mục mới dùng định dạng chọn ở ô **Định dạng khi thêm** (mặc định: theo Cài đặt), app chuyển sang tab Hàng đợi; link dò được gửi kèm `--referer` là trang gốc |
 | **Bắt đầu** | Tải lần lượt từng mục Chờ, một mục một lúc; thanh tiến độ, tốc độ, thời gian còn lại |
 | **Hủy** | Dừng yt-dlp và ffmpeg con, xóa file `.part` dở, mục thành **Đã hủy**, chuyển mục kế |
 | **Thử lại** | Mục Lỗi hoặc Đã hủy về lại Chờ |
@@ -147,6 +149,7 @@ Dòng sai cú pháp được báo "Dòng N: …", các dòng đúng vẫn đư�
 |---|---|
 | Dán link → **Phân tích** (hoặc Enter) | Nguồn, tiêu đề, kênh, thời lượng, trạng thái live; mục **Định dạng** liệt kê ID, đuôi, độ phân giải, codec, dung lượng (`~` là ước tính) |
 | Link playlist | Số video và danh sách tiêu đề, thời lượng |
+| Ô **Định dạng khi thêm** | Chọn **Theo Cài đặt** (mặc định), **Video**, **MP3** hoặc **Cả hai**, rồi chọn độ phân giải, đuôi, bitrate MP3. Áp dụng cho Thêm vào hàng đợi, Thêm tất cả và link dò được. Mỗi lần phân tích link mới, ô trở về Theo Cài đặt |
 | Link không phải http/https | Báo lỗi ngay, không chạy yt-dlp |
 | Lỗi khác (riêng tư, cần đăng nhập, bị chặn vùng) | Dòng lỗi của yt-dlp; thử cập nhật core hoặc thêm `--cookies-from-browser chrome` ở tab Cài đặt |
 

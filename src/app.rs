@@ -38,6 +38,7 @@ pub struct DvApp {
     settings: ui::settings::SettingsUi,
     download: ui::download::DownloadUi,
     queue: ui::queue::QueueUi,
+    help: ui::help::HelpUi,
 }
 
 impl DvApp {
@@ -49,6 +50,7 @@ impl DvApp {
             settings: ui::settings::SettingsUi::new(data.clone()),
             download: ui::download::DownloadUi::new(),
             queue: ui::queue::QueueUi::new(data),
+            help: ui::help::HelpUi::new(),
         }
     }
 
@@ -75,11 +77,11 @@ impl eframe::App for DvApp {
             settings: &settings,
             core_blocked: self.core.blocks_downloads(),
         };
-        // Yêu cầu từ tab Tải: thêm với tùy chọn mặc định đã lưu.
+        // Yêu cầu từ tab Tải: định dạng đã chọn, không chọn thì theo Cài đặt.
         let added = self.download.outbox.len();
         for r in self.download.outbox.drain(..) {
-            self.queue
-                .add(r.url, r.title, rc.settings.output, r.referer);
+            let opts = ui::download::resolve_options(r.options, rc.settings.output);
+            self.queue.add(r.url, r.title, opts, r.referer);
         }
         if added > 0 {
             self.tab = Tab::Queue;
@@ -88,20 +90,32 @@ impl eframe::App for DvApp {
         // Mục mới có thể vừa bắt đầu: báo lại cho Core trước khi vẽ nút Cập nhật (AC-02.3).
         self.core.set_downloading(self.queue.downloading());
         egui::Panel::top("tabs").show(ui, |ui| {
+            ui.add_space(6.0);
             ui.horizontal(|ui| {
+                ui.spacing_mut().button_padding = egui::vec2(14.0, 6.0);
                 for tab in Tab::ALL {
-                    ui.selectable_value(&mut self.tab, tab, tab.label());
+                    ui.selectable_value(
+                        &mut self.tab,
+                        tab,
+                        egui::RichText::new(tab.label()).size(15.0),
+                    );
                 }
             });
             self.core.banner(ui);
+            ui.add_space(4.0);
         });
-        egui::CentralPanel::default().show(ui, |ui| match self.tab {
-            Tab::Download => self.download.show(ui, rc.ytdlp.clone(), rc.settings),
-            Tab::Queue => self.queue.show(ui, &rc),
-            Tab::Core => self.core.show(ui),
-            Tab::Settings => self.settings.show(ui),
-            Tab::Help => ui::placeholder(ui, "Hướng dẫn sử dụng (F-05)"),
-        });
+        egui::CentralPanel::default()
+            .frame(
+                egui::Frame::central_panel(&ctx.global_style())
+                    .inner_margin(egui::Margin::same(16)),
+            )
+            .show(ui, |ui| match self.tab {
+                Tab::Download => self.download.show(ui, rc.ytdlp.clone(), rc.settings),
+                Tab::Queue => self.queue.show(ui, &rc),
+                Tab::Core => self.core.show(ui),
+                Tab::Settings => self.settings.show(ui),
+                Tab::Help => self.help.show(ui),
+            });
     }
 }
 
