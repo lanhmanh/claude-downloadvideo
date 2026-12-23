@@ -9,6 +9,8 @@ use url::Url;
 
 /// Trần dung lượng HTML đọc về.
 const MAX_HTML_BYTES: u64 = 5 * 1024 * 1024;
+/// Trần số link trả về (trang lạ có thể chứa rất nhiều link).
+pub const MAX_FOUND: usize = 500;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Found {
@@ -65,9 +67,10 @@ fn resolve(base: &Url, raw: &str) -> Option<Url> {
 pub fn find_media(html: &str, base: &Url) -> Vec<Found> {
     let html = unescape(html);
     let mut out: Vec<Found> = Vec::new();
+    let mut seen = std::collections::HashSet::new();
     let mut push = |u: Url, how: &'static str| {
         let s = u.to_string();
-        if !out.iter().any(|f| f.url == s) {
+        if out.len() < MAX_FOUND && seen.insert(s.clone()) {
             out.push(Found { url: s, how });
         }
     };
@@ -183,6 +186,14 @@ mod tests {
                 ("https://other.example.com/file.MP4", "File video (.mp4)"),
             ]
         );
+    }
+
+    #[test]
+    fn test_US07_caps_number_of_links() {
+        let html: String = (0..2000)
+            .map(|i| format!("https://cdn.example.com/{i}.mp4 "))
+            .collect();
+        assert_eq!(find_media(&html, &base()).len(), MAX_FOUND);
     }
 
     #[test]

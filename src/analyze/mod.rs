@@ -12,6 +12,8 @@ use std::time::{Duration, Instant};
 
 /// Thời gian tối đa cho một lần `yt-dlp -J` (playlist dài có thể chậm).
 const ANALYZE_TIMEOUT: Duration = Duration::from_secs(180);
+/// Trần JSON đọc về (playlist rất dài).
+const MAX_JSON_BYTES: u64 = 256 * 1024 * 1024;
 
 /// AC-05.1: chỉ nhận http/https có host. Trả về URL đã chuẩn hóa.
 pub fn validate_url(s: &str) -> Result<url::Url, String> {
@@ -189,6 +191,8 @@ pub fn analyze_args(url: &str, extra: &[String]) -> Vec<String> {
     .map(String::from)
     .to_vec();
     a.extend(extra.iter().cloned());
+    // Đặt lại sau tham số thêm (yt-dlp lấy cờ cuối): `--no-simulate` không làm phân tích tải thật.
+    a.extend(["--simulate", "--flat-playlist"].map(String::from));
     a.push("--".into());
     a.push(url.into());
     a
@@ -227,7 +231,9 @@ pub fn run(ytdlp: &Path, url: &str, extra: &[String]) -> Result<MediaInfo, Analy
     let mut err = child.stderr.take().expect("stderr piped");
     let out_t = std::thread::spawn(move || {
         let mut s = String::new();
-        let _ = out.read_to_string(&mut s);
+        let _ = out.by_ref().take(MAX_JSON_BYTES).read_to_string(&mut s);
+        // Đọc hết phần thừa để yt-dlp không bị chặn khi ghi.
+        let _ = std::io::copy(&mut out, &mut std::io::sink());
         s
     });
     let err_t = std::thread::spawn(move || {
@@ -244,7 +250,10 @@ pub fn run(ytdlp: &Path, url: &str, extra: &[String]) -> Result<MediaInfo, Analy
                 break None;
             }
             Ok(None) => std::thread::sleep(Duration::from_millis(100)),
-            Err(e) => return Err(AnalyzeError::Failed(e.to_string())),
+            Err(e) => {
+                crate::process::kill_tree(&mut child);
+                return Err(AnalyzeError::Failed(e.to_string()));
+            }
         }
     };
     let stdout = out_t.join().unwrap_or_default();
@@ -344,9 +353,27 @@ mod tests {
         );
         assert_eq!(a[0], "--ignore-config");
         assert_eq!(
-            &a[a.len() - 4..],
-            ["--cookies-from-browser", "chrome", "--", "https://x.com/v"]
+            &a[a.len() - 6..],
+            [
+                "--cookies-from-browser",
+                "chrome",
+                "--simulate",
+                "--flat-playlist",
+                "--",
+                "https://x.com/v"
+            ]
         );
+    }
+
+    #[test]
+    fn test_US05_args_force_simulate_after_extra() {
+        let a = analyze_args(
+            "https://x.com/v",
+            &["--no-simulate".into(), "--no-flat-playlist".into()],
+        );
+        let pos = |f: &str| a.iter().rposition(|x| x == f).unwrap();
+        assert!(pos("--simulate") > pos("--no-simulate"));
+        assert!(pos("--flat-playlist") > pos("--no-flat-playlist"));
     }
 
     #[test]

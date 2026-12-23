@@ -336,6 +336,12 @@ fn sniffed(ui: &mut egui::Ui, page: &url::Url, found: &[sniff::Found]) {
         found.len(),
         page.host_str().unwrap_or_default()
     ));
+    if found.len() >= sniff::MAX_FOUND {
+        ui.colored_label(
+            AMBER,
+            format!("Chỉ hiện {} link đầu tiên.", sniff::MAX_FOUND),
+        );
+    }
     ui.weak("Khi tải, app gửi kèm --referer là trang gốc.");
     egui::Grid::new("sniffed")
         .num_columns(3)
