@@ -156,18 +156,79 @@ fn now() -> u64 {
         .unwrap_or(0)
 }
 
+/// Thời gian tối đa cho `--version` / `-version`. yt-dlp bản đóng gói có thể mất ~20 s
+/// lần đầu trên máy Intel; ffmpeg thường dưới 1 s.
+const VERSION_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// Chạy `bin arg`, trả stdout nếu thoát thành công trong `VERSION_TIMEOUT`;
+/// treo quá hạn thì dừng cả cây tiến trình và coi như không chạy được.
 fn run_version(bin: &Path, arg: &str) -> Option<String> {
-    let out = process::command(bin, [arg]).output().ok()?;
-    out.status
+    run_with_timeout(bin, arg, VERSION_TIMEOUT)
+}
+
+fn run_with_timeout(bin: &Path, arg: &str, timeout: std::time::Duration) -> Option<String> {
+    use std::io::Read;
+    use std::process::Stdio;
+    let mut child = process::command(bin, [arg])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let mut stdout = child.stdout.take()?;
+    // Đọc ở luồng riêng để output lớn không làm đầy pipe và chặn tiến trình con.
+    let reader = std::thread::spawn(move || {
+        let mut buf = Vec::new();
+        let _ = stdout.read_to_end(&mut buf);
+        buf
+    });
+    let start = std::time::Instant::now();
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(s)) => break Some(s),
+            Ok(None) if start.elapsed() < timeout => {
+                std::thread::sleep(std::time::Duration::from_millis(50))
+            }
+            _ => {
+                process::kill_tree(&mut child);
+                break None;
+            }
+        }
+    };
+    let out = reader.join().unwrap_or_default();
+    status?
         .success()
-        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
+        .then(|| String::from_utf8_lossy(&out).into_owned())
+}
+
+/// Bỏ thư mục PATH không an toàn để chạy thử: đường dẫn tương đối (tính theo thư mục
+/// hiện tại) và thư mục ai cũng ghi được mà không có sticky bit.
+fn safe_search_dir(d: &Path) -> bool {
+    if !d.is_absolute() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Ok(m) = fs::metadata(d) {
+            let mode = m.permissions().mode();
+            if mode & 0o002 != 0 && mode & 0o1000 == 0 {
+                return false;
+            }
+        }
+    }
+    true
 }
 
 /// Thư mục tìm ffmpeg hệ thống: PATH, cộng các thư mục MacPorts/Homebrew
 /// (app mở từ Finder không thừa hưởng PATH của shell). MacPorts xếp trước.
 pub fn search_dirs(path_var: Option<std::ffi::OsString>) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = path_var
-        .map(|p| std::env::split_paths(&p).collect())
+        .map(|p| {
+            std::env::split_paths(&p)
+                .filter(|d| safe_search_dir(d))
+                .collect()
+        })
         .unwrap_or_default();
     if cfg!(target_os = "macos") {
         for extra in ["/opt/local/bin", "/opt/homebrew/bin", "/usr/local/bin"] {
@@ -536,11 +597,55 @@ mod tests {
     }
 
     #[test]
+    fn test_US01_search_dirs_skip_relative_and_world_writable() {
+        let dirs = search_dirs(Some("::.:rel/bin".into()));
+        assert!(dirs.iter().all(|d| d.is_absolute()), "{dirs:?}");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let open = std::env::temp_dir().join(format!("dv-test-ww-{}", std::process::id()));
+            fs::create_dir_all(&open).unwrap();
+            fs::set_permissions(&open, fs::Permissions::from_mode(0o777)).unwrap();
+            let dirs = search_dirs(Some(open.clone().into_os_string()));
+            assert!(!dirs.contains(&open));
+            fs::set_permissions(&open, fs::Permissions::from_mode(0o1777)).unwrap();
+            assert!(search_dirs(Some(open.clone().into_os_string())).contains(&open));
+            let _ = fs::remove_dir_all(&open);
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn test_US01_run_with_timeout_kills_hanging_binary() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("dv-test-hang-{}", std::process::id()));
+        fs::create_dir_all(&d).unwrap();
+        let hang = d.join("ffmpeg");
+        fs::write(&hang, "#!/bin/sh\nif [ \"$1\" = -version ]; then echo 'ffmpeg version 9'; exit 0; fi\nsleep 30\n").unwrap();
+        fs::set_permissions(&hang, fs::Permissions::from_mode(0o755)).unwrap();
+        let t = std::time::Instant::now();
+        assert_eq!(
+            run_with_timeout(&hang, "-hang", std::time::Duration::from_millis(300)),
+            None
+        );
+        assert!(t.elapsed() < std::time::Duration::from_secs(10));
+        assert!(
+            run_version(&hang, "-version")
+                .unwrap()
+                .starts_with("ffmpeg version 9")
+        );
+        let _ = fs::remove_dir_all(&d);
+    }
+
+    #[test]
     #[ignore = "đọc ffmpeg thật trên máy"]
     fn test_US01_live_detected_system_ffmpeg_runs() {
         let d = std::env::temp_dir().join(format!("dv-live-detect-{}", std::process::id()));
         let s = detect(&d);
-        eprintln!("ffmpeg = {:?}, bỏ qua = {:?}", s.ffmpeg.path, s.broken_ffmpeg);
+        eprintln!(
+            "ffmpeg = {:?}, bỏ qua = {:?}",
+            s.ffmpeg.path, s.broken_ffmpeg
+        );
         if let Some(p) = &s.ffmpeg.path {
             assert!(run_version(p, "-version").is_some(), "{p:?} không chạy");
             assert!(s.ffmpeg.version.is_some());

@@ -202,7 +202,7 @@ Thư mục dữ liệu mặc định: macOS `~/Library/Application Support/Downl
 | Video riêng tư, cần đăng nhập | Tham số thêm: `--cookies-from-browser chrome` (hoặc `firefox`, `edge`, `safari`) |
 | Video AV1 không phát được trên máy cũ | Tham số thêm: `-S vcodec:h264` |
 | Tải core báo sai checksum | App đã hủy file tải và giữ nguyên bản cũ. Bấm Tải core lại; vẫn lỗi thì có thể nguồn đang cập nhật, thử lại sau |
-| Ra hai file `.fNNN.mp4` riêng (hình, tiếng), mục báo Lỗi "chưa ghép hình và tiếng" | ffmpeg không chạy được. Tab Core → **Kiểm tra ngay** (app bỏ qua bản hỏng) hoặc **Tải core**, rồi **Thử lại**. Ghép tay hai file đã có: `ffmpeg -i <hình>.fNNN.mp4 -i <tiếng>.fNNN.mp4 -map 0:v -map 1:a -c copy <tên>.mp4` |
+| Ra hai file `.fNNN.mp4` riêng (hình, tiếng), mục báo Lỗi "chưa ghép hình và tiếng" | ffmpeg không chạy được. Tab Core → **Kiểm tra ngay** (app bỏ qua bản hỏng) hoặc **Tải core**, rồi **Thử lại**. Ghép tay hai file đã có (giữ ngoặc kép vì tên file có dấu cách, `[`): `ffmpeg -i "<hình>.fNNN.mp4" -i "<tiếng>.fNNN.mp4" -map 0:v -map 1:a -c copy "<tên>.mp4"` |
 | Không tải được core (mạng, proxy) | Kiểm tra mạng, hoặc cài ffmpeg bằng `brew install ffmpeg` rồi bấm Kiểm tra ngay |
 
 ## Gỡ cài đặt
