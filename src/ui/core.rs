@@ -181,6 +181,20 @@ impl CoreUi {
                 format!("{} giờ trước", (now_secs().saturating_sub(t)) / 3600)
             });
             ui.weak(format!("Lần kiểm bản mới gần nhất: {last}"));
+            if !s.broken_ffmpeg.is_empty() {
+                let list: Vec<String> = s
+                    .broken_ffmpeg
+                    .iter()
+                    .map(|p| p.display().to_string())
+                    .collect();
+                ui.colored_label(
+                    egui::Color32::from_rgb(170, 110, 0),
+                    format!(
+                        "Bỏ qua ffmpeg hệ thống không chạy được: {}. Thường do trình quản lý gói gỡ mất thư viện; cài lại gói đó, hoặc bấm Tải core để dùng bản của app.",
+                        list.join(", ")
+                    ),
+                );
+            }
         } else {
             ui.horizontal(|ui| {
                 ui.spinner();

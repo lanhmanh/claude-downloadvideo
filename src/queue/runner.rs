@@ -9,6 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::Duration;
 
+/// yt-dlp thoát mã 0 nhưng không ghép được vì ffmpeg không chạy.
+pub const NOT_MERGED: &str = "ffmpeg không chạy được nên chưa ghép hình và tiếng (còn file .fNNN riêng trong thư mục lưu). Vào tab Core bấm Kiểm tra ngay hoặc Tải core, rồi bấm Thử lại.";
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
     Done,
@@ -255,6 +258,7 @@ fn run_job(job: &Job, tx: &Sender<RunEvent>, cancel: &AtomicBool, notify: &dyn F
         drop(ltx);
 
         let mut last_error: Option<String> = None;
+        let mut not_merged = false;
         let mut canceled = false;
         loop {
             if !canceled && cancel.load(Ordering::Relaxed) {
@@ -276,6 +280,11 @@ fn run_job(job: &Job, tx: &Sender<RunEvent>, cancel: &AtomicBool, notify: &dyn F
                             dests.push(d);
                         }
                         let line = redact(&line);
+                        if line.contains("won't be merged")
+                            || line.contains("ffmpeg is not installed")
+                        {
+                            not_merged = true;
+                        }
                         if is_err && line.contains("ERROR") {
                             last_error = Some(
                                 line.trim()
@@ -303,6 +312,7 @@ fn run_job(job: &Job, tx: &Sender<RunEvent>, cancel: &AtomicBool, notify: &dyn F
             return Outcome::Canceled;
         }
         match status {
+            Ok(s) if s.success() && not_merged => return Outcome::Failed(NOT_MERGED.into()),
             Ok(s) if s.success() => {}
             Ok(s) => {
                 return Outcome::Failed(last_error.unwrap_or_else(|| {

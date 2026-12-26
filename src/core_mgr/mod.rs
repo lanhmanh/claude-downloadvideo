@@ -91,6 +91,8 @@ pub struct Snapshot {
     pub ytdlp: ToolInfo,
     pub ffmpeg: ToolInfo,
     pub state: CoreState,
+    /// ffmpeg/ffprobe hệ thống tìm thấy nhưng không chạy được (bị bỏ qua).
+    pub broken_ffmpeg: Vec<PathBuf>,
 }
 
 impl Snapshot {
@@ -122,6 +124,8 @@ impl Snapshot {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+// Snapshot lớn hơn các biến thể khác, nhưng chỉ gửi vài lần mỗi lần kiểm core.
+#[allow(clippy::large_enum_variant)]
 pub enum Event {
     Snapshot(Snapshot),
     Progress {
@@ -159,14 +163,14 @@ fn run_version(bin: &Path, arg: &str) -> Option<String> {
         .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
-/// Thư mục tìm ffmpeg hệ thống: PATH, cộng các thư mục Homebrew/MacPorts
-/// (app mở từ Finder không thừa hưởng PATH của shell).
+/// Thư mục tìm ffmpeg hệ thống: PATH, cộng các thư mục MacPorts/Homebrew
+/// (app mở từ Finder không thừa hưởng PATH của shell). MacPorts xếp trước.
 pub fn search_dirs(path_var: Option<std::ffi::OsString>) -> Vec<PathBuf> {
     let mut dirs: Vec<PathBuf> = path_var
         .map(|p| std::env::split_paths(&p).collect())
         .unwrap_or_default();
     if cfg!(target_os = "macos") {
-        for extra in ["/opt/homebrew/bin", "/usr/local/bin", "/opt/local/bin"] {
+        for extra in ["/opt/local/bin", "/opt/homebrew/bin", "/usr/local/bin"] {
             let extra = PathBuf::from(extra);
             if !dirs.contains(&extra) {
                 dirs.push(extra);
@@ -176,6 +180,36 @@ pub fn search_dirs(path_var: Option<std::ffi::OsString>) -> Vec<PathBuf> {
     dirs
 }
 
+/// Thư mục đầu tiên có cả ffmpeg và ffprobe **chạy được** (`works`); trả kèm các file
+/// tìm thấy mà không chạy được (ví dụ thiếu thư viện động sau khi brew cleanup).
+pub fn find_system_ffmpeg(
+    dirs: &[PathBuf],
+    works: impl Fn(&Path) -> bool,
+) -> (Option<PathBuf>, Vec<PathBuf>) {
+    let mut broken = Vec::new();
+    for d in dirs {
+        let ffmpeg = d.join(exe("ffmpeg"));
+        let ffprobe = d.join(exe("ffprobe"));
+        if !ffmpeg.is_file() || !ffprobe.is_file() {
+            continue;
+        }
+        let mut ok = true;
+        for p in [&ffmpeg, &ffprobe] {
+            if !works(p) {
+                ok = false;
+                if !broken.contains(p) {
+                    broken.push(p.clone());
+                }
+            }
+        }
+        if ok {
+            return (Some(ffmpeg), broken);
+        }
+    }
+    (None, broken)
+}
+
+#[cfg(test)]
 pub fn find_in(dirs: &[PathBuf], name: &str) -> Option<PathBuf> {
     dirs.iter().map(|d| d.join(name)).find(|p| p.is_file())
 }
@@ -197,16 +231,16 @@ pub fn detect(data: &Path) -> Snapshot {
     };
 
     let managed = bin.join(exe("ffmpeg"));
+    let mut broken_ffmpeg = Vec::new();
     let (ffmpeg_path, source) = if managed.is_file() && bin.join(exe("ffprobe")).is_file() {
         (Some(managed), Source::Managed)
     } else {
         let dirs = search_dirs(std::env::var_os("PATH"));
-        match (
-            find_in(&dirs, &exe("ffmpeg")),
-            find_in(&dirs, &exe("ffprobe")),
-        ) {
-            (Some(p), Some(_)) => (Some(p), Source::System),
-            _ => (None, Source::Missing),
+        let (found, broken) = find_system_ffmpeg(&dirs, |p| run_version(p, "-version").is_some());
+        broken_ffmpeg = broken;
+        match found {
+            Some(p) => (Some(p), Source::System),
+            None => (None, Source::Missing),
         }
     };
     let ffmpeg = match ffmpeg_path {
@@ -225,6 +259,7 @@ pub fn detect(data: &Path) -> Snapshot {
         ytdlp,
         ffmpeg,
         state,
+        broken_ffmpeg,
     }
 }
 
@@ -397,6 +432,7 @@ mod tests {
                 auto_check: true,
                 ..Default::default()
             },
+            broken_ffmpeg: Vec::new(),
         }
     }
 
@@ -471,6 +507,51 @@ mod tests {
         assert_eq!(dirs[0], d);
         assert_eq!(find_in(&dirs, &exe("ffmpeg")), Some(d.join(exe("ffmpeg"))));
         assert_eq!(find_in(&[d], "nope"), None);
+    }
+
+    #[test]
+    fn test_US01_system_ffmpeg_skips_broken_dir() {
+        let base = std::env::temp_dir().join(format!("dv-test-broken-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&base);
+        let (bad, good, half) = (base.join("bad"), base.join("good"), base.join("half"));
+        for d in [&bad, &good, &half] {
+            fs::create_dir_all(d).unwrap();
+            fs::write(d.join(exe("ffmpeg")), "").unwrap();
+        }
+        fs::write(bad.join(exe("ffprobe")), "").unwrap();
+        fs::write(good.join(exe("ffprobe")), "").unwrap();
+        // "half" thiếu ffprobe: bỏ qua, không tính là hỏng.
+        let dirs = vec![half.clone(), bad.clone(), good.clone()];
+        let works = |p: &Path| !p.starts_with(&bad);
+        let (found, broken) = find_system_ffmpeg(&dirs, works);
+        assert_eq!(found, Some(good.join(exe("ffmpeg"))));
+        assert_eq!(
+            broken,
+            vec![bad.join(exe("ffmpeg")), bad.join(exe("ffprobe"))]
+        );
+        let (none, broken) = find_system_ffmpeg(&dirs[..2], works);
+        assert_eq!(none, None);
+        assert_eq!(broken.len(), 2);
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    #[ignore = "đọc ffmpeg thật trên máy"]
+    fn test_US01_live_detected_system_ffmpeg_runs() {
+        let d = std::env::temp_dir().join(format!("dv-live-detect-{}", std::process::id()));
+        let s = detect(&d);
+        eprintln!("ffmpeg = {:?}, bỏ qua = {:?}", s.ffmpeg.path, s.broken_ffmpeg);
+        if let Some(p) = &s.ffmpeg.path {
+            assert!(run_version(p, "-version").is_some(), "{p:?} không chạy");
+            assert!(s.ffmpeg.version.is_some());
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn test_US01_search_dirs_prefer_macports() {
+        let dirs = search_dirs(None);
+        assert_eq!(dirs[0], PathBuf::from("/opt/local/bin"));
     }
 
     #[test]
