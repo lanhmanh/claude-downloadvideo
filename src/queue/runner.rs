@@ -9,6 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::time::Duration;
 
+/// yt-dlp thoát mã 0 nhưng không ghép được vì ffmpeg không chạy.
+pub const NOT_MERGED: &str = "ffmpeg không chạy được nên chưa ghép hình và tiếng (còn file .fNNN riêng trong thư mục lưu). Vào tab Core bấm Kiểm tra ngay hoặc Tải core, rồi bấm Thử lại.";
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {
     Done,
@@ -255,6 +258,7 @@ fn run_job(job: &Job, tx: &Sender<RunEvent>, cancel: &AtomicBool, notify: &dyn F
         drop(ltx);
 
         let mut last_error: Option<String> = None;
+        let mut not_merged = false;
         let mut canceled = false;
         loop {
             if !canceled && cancel.load(Ordering::Relaxed) {
@@ -276,6 +280,11 @@ fn run_job(job: &Job, tx: &Sender<RunEvent>, cancel: &AtomicBool, notify: &dyn F
                             dests.push(d);
                         }
                         let line = redact(&line);
+                        if line.contains("won't be merged")
+                            || line.contains("ffmpeg is not installed")
+                        {
+                            not_merged = true;
+                        }
                         if is_err && line.contains("ERROR") {
                             last_error = Some(
                                 line.trim()
@@ -303,6 +312,7 @@ fn run_job(job: &Job, tx: &Sender<RunEvent>, cancel: &AtomicBool, notify: &dyn F
             return Outcome::Canceled;
         }
         match status {
+            Ok(s) if s.success() && not_merged => return Outcome::Failed(NOT_MERGED.into()),
             Ok(s) if s.success() => {}
             Ok(s) => {
                 return Outcome::Failed(last_error.unwrap_or_else(|| {
@@ -394,6 +404,42 @@ mod tests {
             "ngoài thư mục đầu ra thì không xóa"
         );
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    /// Lỗi 2026-12-26: ffmpeg hỏng → yt-dlp không ghép hình và tiếng, vẫn thoát mã 0,
+    /// mục bị báo Xong dù chỉ có hai file .fNNN riêng.
+    #[cfg(unix)]
+    #[test]
+    fn test_US09_runner_fails_when_formats_not_merged() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("dv-fake-nomerge-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("yt-dlp");
+        std::fs::write(
+            &fake,
+            "#!/bin/sh\necho 'WARNING: You have requested merging of multiple formats but ffmpeg is not installed. The formats won'\\''t be merged' >&2\n\
+             echo 'DV|100.0%|1MiB/s|00:00'\nexit 0\n",
+        )
+        .unwrap();
+        std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let (tx, rx) = mpsc::channel();
+        let job = Job {
+            id: 9,
+            ytdlp: fake,
+            out_dir: dir.clone(),
+            runs: vec![vec!["ok".into()]],
+        };
+        spawn(job, tx, Arc::new(AtomicBool::new(false)), || {});
+        let last = rx.iter().last();
+        match last {
+            Some(RunEvent::Finished {
+                outcome: Outcome::Failed(msg),
+                ..
+            }) => assert!(msg.contains("ffmpeg"), "{msg}"),
+            other => panic!("phải báo lỗi chưa ghép, được {other:?}"),
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[cfg(unix)]

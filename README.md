@@ -57,7 +57,7 @@ Script chạy `cargo test` trước (bỏ bằng `--no-test`), build `--locked -
 - **macOS:** bản build chưa ký số. Nếu máy báo "không xác minh được nhà phát triển", chuột phải vào app → Open, hoặc vào System Settings → Privacy & Security → Open Anyway.
 - **Windows:** nếu SmartScreen cảnh báo, bấm More info → Run anyway.
 - Lần đầu mở app, banner đỏ báo **Thiếu core** → bấm **Tải core**. App tải yt-dlp (khoảng 35 MB) và ffmpeg kèm ffprobe (khoảng 130 MB trên macOS), kiểm SHA256 từng file rồi mới cài.
-- Máy đã có ffmpeg và ffprobe (Homebrew, MacPorts hoặc trong PATH) thì app dùng luôn bản đó. Cột Nguồn ghi "Hệ thống", và bản này do brew/port cập nhật, app không cập nhật.
+- Máy đã có ffmpeg và ffprobe (MacPorts, Homebrew hoặc trong PATH) thì app dùng luôn bản đó: tìm theo PATH, rồi `/opt/local/bin` (MacPorts), `/opt/homebrew/bin`, `/usr/local/bin`. App chỉ nhận thư mục có cả ffmpeg và ffprobe **chạy được**; bản hỏng (ví dụ thiếu thư viện sau khi brew cleanup) bị bỏ qua và tab Core cảnh báo. Cột Nguồn ghi "Hệ thống", và bản này do brew/port cập nhật, app không cập nhật.
 
 <a id="usage"></a>
 ## Sử dụng
@@ -202,6 +202,7 @@ Thư mục dữ liệu mặc định: macOS `~/Library/Application Support/Downl
 | Video riêng tư, cần đăng nhập | Tham số thêm: `--cookies-from-browser chrome` (hoặc `firefox`, `edge`, `safari`) |
 | Video AV1 không phát được trên máy cũ | Tham số thêm: `-S vcodec:h264` |
 | Tải core báo sai checksum | App đã hủy file tải và giữ nguyên bản cũ. Bấm Tải core lại; vẫn lỗi thì có thể nguồn đang cập nhật, thử lại sau |
+| Ra hai file `.fNNN.mp4` riêng (hình, tiếng), mục báo Lỗi "chưa ghép hình và tiếng" | ffmpeg không chạy được. Tab Core → **Kiểm tra ngay** (app bỏ qua bản hỏng) hoặc **Tải core**, rồi **Thử lại**. Ghép tay hai file đã có (giữ ngoặc kép vì tên file có dấu cách, `[`): `ffmpeg -i "<hình>.fNNN.mp4" -i "<tiếng>.fNNN.mp4" -map 0:v -map 1:a -c copy "<tên>.mp4"` |
 | Không tải được core (mạng, proxy) | Kiểm tra mạng, hoặc cài ffmpeg bằng `brew install ffmpeg` rồi bấm Kiểm tra ngay |
 
 ## Gỡ cài đặt
